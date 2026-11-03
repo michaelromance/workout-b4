@@ -36,7 +36,7 @@ const BLOCK = {
   supersets           [{label, indices}] UI grouping; rest:0 = go straight to partner
   isAb                reps count toward the 200-rep ab accumulator
 */
-const DAY_COLORS = { d1: "#4f6b8a", d2: "#7a2f2b", d3: "#3b5a48", fb1: "#5a5f66" }; // slate, oxblood, bottle green
+const DAY_COLORS = { d1: "#4f6b8a", d2: "#7a2f2b", d3: "#3b5a48", fb1: "#5a5f66", bb: "#8a6d3b" }; // slate, oxblood, bottle green, ochre (Barbara)
 const LAYOUT = 3; // bump when a day's exercise list changes; old open sessions are ignored
 const BARBARA_WARMUP = [
   "Neck circles",
@@ -52,6 +52,66 @@ const BARBARA_COOLDOWN = [
   "Figure 4 stretch",
   "Thread the needle",
 ];
+/* Barbara's Oct 30 full-body page: her newer warm-up and cool-down. Used on Lower. */
+const BARBARA_WARMUP_A = [
+  { t:"Leg swings, front/back", dose:"10 per leg" },
+  { t:"Leg swings, side to side", dose:"10 per leg" },
+  { t:"Arm swings", dose:"10" },
+  { t:"Knees-to-chest hugs", dose:"5" },
+  { t:"Torso rotations", dose:"10" },
+  { t:"Inchworm + push-up", dose:"4" },
+];
+const BARBARA_COOLDOWN_A = [
+  { t:"Scorpion stretch" },
+  { t:"Child's pose, lat bias" },
+  { t:"Cobra (Barbara's \"snake\")" },
+  { t:"Foam rolling" },
+];
+/* Warm-up and cool-down are tracked steps (Nov 2026), not text on exercise 1.
+   StairMaster opens every day. Its minutes are adjustable, remembered as the default,
+   and the session logs what you actually did. Phase items are keyed by their text. */
+const STAIR = { t:"StairMaster", stair:true };
+const STAIR_DEFAULT = 5, STAIR_MIN = 1, STAIR_MAX = 30;
+function normPhase(list) { return (list || []).map(x => typeof x === "string" ? { t:x } : x); }
+function phaseList(day, kind) {
+  if (kind === "warmup") return [STAIR, ...normPhase(day.warmup)];
+  return normPhase(day.cooldown);
+}
+function phaseMap(s, kind) { s.phases = s.phases || {}; return (s.phases[kind] = s.phases[kind] || {}); }
+function phaseCount(s, day, kind) {
+  const items = phaseList(day, kind), got = (s && s.phases && s.phases[kind]) || {};
+  return { n: items.filter(it => got[it.t]).length, of: items.length };
+}
+/* ---- Workout 04: sessions with Barbara (Nov 2026) ----
+   Her programming changes every time, so there's no template: start blank, add what she had you do.
+   These count for attendance, streaks, PRs and estimated maxes. They never drive the app days'
+   "beat this" targets (lastPerformance skips them) and never touch the week counter (DAYS only). */
+const FLEX_DAY = { id:"bb", label:"Barbara", exercises:[] };
+const FLEX_EXTRAS = [
+  { name:"EZ-Bar Curl", implement:"barbell" },
+  { name:"Leg Extension", implement:"stack" },
+  { name:"Barbell Romanian Deadlift", implement:"barbell" },
+  { name:"Cable Lat Pulldown", implement:"stack" },
+  { name:"Seated Cable Row", implement:"stack" },
+  { name:"Treadmill / bike intervals", implement:"bw" },
+];
+function flexLibrary() {
+  const seen = new Map();
+  const add = (name, implement) => { if (name && !seen.has(name)) seen.set(name, implement || "lb"); };
+  DAYS.forEach(d => d.exercises.forEach(ex => { add(ex.name, ex.implement); ex.alts.forEach(a => add(a.name, a.implement)); }));
+  FLEX_EXTRAS.forEach(x => add(x.name, x.implement));
+  Object.values(D.sessions).filter(s => s.flex).forEach(s => (s.exercises || []).forEach(e => add(e.variantName, e.implement)));
+  return [...seen.entries()].map(([name, implement]) => ({ name, implement })).sort((a, b) => a.name.localeCompare(b.name));
+}
+function flexImplement(name) {
+  const hit = flexLibrary().find(x => x.name.toLowerCase() === String(name).toLowerCase());
+  if (hit) return hit.implement;
+  return /\(pin\)\s*$/i.test(name) ? "pin" : "lb";
+}
+function stairMinutes(s) {
+  if (s && s.phases && s.phases.stairMin) return s.phases.stairMin;
+  return (D && D.prefs && D.prefs.stairMin) || STAIR_DEFAULT;
+}
 
 const DAYS = [
   /* v3 (Oct 14): rebuilt from 9 logged sessions + research.
@@ -93,11 +153,11 @@ const DAYS = [
   },
   {
     id: "d2", label: "Lower",
-    warmup: BARBARA_WARMUP.concat([
-      "Barbara's activation: side plank reach & kick back, 12/side",
-      "Barbara's activation: glute bridge, 12 (bodyweight or light)",
+    warmup: BARBARA_WARMUP_A.concat([
+      { t:"Side plank reach & kick back", dose:"12 per side · Barbara's activation" },
+      { t:"Glute bridge", dose:"12 · bodyweight or light" },
     ]),
-    cooldown: BARBARA_COOLDOWN,
+    cooldown: BARBARA_COOLDOWN_A,
     supersets: [
       { label: "Floor", station: "one mat + a stability ball", indices: [3, 4] },
     ],
@@ -178,6 +238,7 @@ const RULES = [
   { icon:"07", title:"Drop if you struggle", desc:"Barbara's rule. Miss your set's target by 2+? Go down for the next one." },
   { icon:"08", title:"Core is the exit door", desc:"Real core sets only. It's mid-superset now, not the last thing standing." },
   { icon:"09", title:"Week 4 is a spa week", desc:"Mandatory deload. -20%, cap 6. Enjoy it." },
+  { icon:"10", title:"Stairs first, stretch last", desc:"StairMaster opens every day; set the minutes with − and +. Warm-up and cool-down are tracked steps now." },
 ];
 
 /* ================================================================
@@ -292,6 +353,7 @@ let active = null;        // active session id
 let focusIdx = 0;
 let timerInt = null, restInt = null, restEnd = null;
 let wakeLock = null;
+let restHook = null;      // StairMaster timer: {start, fn(elapsedSec)} fires on finish or SKIP
 
 function load() {
   try { D = JSON.parse(localStorage.getItem(LS_KEY)); } catch (e) {}
@@ -374,7 +436,7 @@ function localAsCareer() {
   const out = [];
   for (const s of Object.values(D.sessions)) {
     // Try both block types
-    const day = DAYS.find(d => d.id === s.dayId) || TRAINER_DAYS.find(d => d.id === s.dayId);
+    const day = DAYS.find(d => d.id === s.dayId) || TRAINER_DAYS.find(d => d.id === s.dayId) || (s.flex ? FLEX_DAY : null);
     if (!day) continue;
     const isTrainer = TRAINER_DAYS.some(d => d.id === s.dayId);
     const exs = [];
@@ -387,6 +449,7 @@ function localAsCareer() {
       const sets = (el.sets || []).filter(x => validSet(x) && x.r >= minR).map(x => ({ w: x.w || null, r: x.r, rpe: x.rpe }));
       if (sets.length) exs.push({ n: vname, s: sets });
     });
+    if (s.flex) { if (exs.length) out.push({ b:"Barbara", d:s.date, l:"With Barbara", e:exs, fin:!!s.finishedAt, deload:false, trainer:true, _local:s.id }); continue; }
     const blockName = isTrainer ? "Barbara's Block" : "Block 4";
     const label = isTrainer ? day.label : `${day.label}${s.week ? " · " + weekLabel(s.week) : ""}`;
     if (exs.length) out.push({ b:blockName, d:s.date, l:label, e:exs, fin:!!s.finishedAt, deload:!isTrainer && s.week === BLOCK.deloadWeek, _local:s.id });
@@ -411,6 +474,7 @@ function lastPerformance(name, opts = {}) {
   for (let i = hist.length - 1; i >= 0; i--) {
     const sess = hist[i];
     if (sess.deload && !opts.includeDeload) continue;
+    if (sess.trainer && !opts.includeTrainer) continue; // her day, her loads: not the app's targets
     if (opts.excludeLocalId && sess._local === opts.excludeLocalId) continue;
     for (const ex of sess.e) {
       if (ex.n === name && ex.s.length) return { date: sess.d, sets: ex.s, block: sess.b };
@@ -488,11 +552,11 @@ function bestWorkingWeight(sets) {
 }
 
 /* Session length estimate: straight sets = work (~45s) + prescribed rest; superset sets ~105s
-   each since the partner's set fills the rest. Plus ~8 min warm-up/cool-down. */
+   each since the partner's set fills the rest. Plus ~8 min warm-up/cool-down and the StairMaster. */
 function dayMinutes(day) {
   const inSS = i => (day.supersets || []).some(x => x.indices.includes(i));
   const sec = day.exercises.reduce((n, ex, i) => n + 3 * (inSS(i) ? 105 : ex.rest + 45), 0);
-  return Math.round(sec / 60 + 8);
+  return Math.round(sec / 60 + 8 + stairMinutes(null));
 }
 
 /* Per-set rep expectation. Set 1 = the number; later sets may fall off ~1 rep each
@@ -730,12 +794,26 @@ function renderHome() {
       </button>
       <div class="day-detail" data-detail="${i}"><div id="day-detail-${i}" style="padding:4px 0 14px;"></div></div>`;
     });
+    {
+      const flexAll = Object.values(D.sessions).filter(s => s.flex);
+      const openF = flexAll.find(s => !s.finishedAt);
+      const lastF = flexAll.filter(s => s.finishedAt).map(s => s.date).sort().pop();
+      const ago = lastF ? dayDiff(lastF, todayStr()) : null;
+      const status = openF ? "IN PROGRESS" : ago != null && ago < 7 ? "DONE" : "LOG →";
+      scHtml += `<button class="day-btn bb-btn ${openF ? "in-progress" : ago != null && ago < 7 ? "is-done" : ""}" id="bb-btn">
+        <span class="db-chip" style="background:${DAY_COLORS.bb}">04</span>
+        <span class="db-text"><span class="db-label">Barbara</span>
+        <span class="db-sub">Her session · log it after${lastF ? ` · last ${lastF.slice(5).replace("-", "/")}` : ""}</span></span>
+        <span class="db-status">${status}</span>
+      </button>`;
+    }
     sc.innerHTML = scHtml;
+    sc.querySelector("#bb-btn").addEventListener("click", openFlex);
   }
   const lt = lastTrainedDaysAgo();
   document.getElementById("last-trained").textContent = lt == null ? "" : lt === 0 ? "TRAINED TODAY" : `LAST: ${lt}D AGO`;
 
-  sc.querySelectorAll(".day-btn").forEach(b => {
+  sc.querySelectorAll(".day-btn[data-day]").forEach(b => {
     b.addEventListener("click", () => {
       const i = parseInt(b.dataset.day);
       const det = sc.querySelector(`[data-detail="${i}"]`);
@@ -792,6 +870,12 @@ function renderDayDetail(dayIdx) {
   const week = trainer ? 1 : Math.min(currentWeek(), BLOCK.weeks);
   const open = findOpenSession(day.id);
   let h = "";
+  const phLine = kind => {
+    const items = phaseList(day, kind), c = open ? phaseCount(open, day, kind) : { n: 0, of: items.length };
+    const meta = kind === "warmup" ? `StairMaster ${stairMinutes(open)} min + ${items.length - 1}` : `${items.length} moves`;
+    return `<div class="ex-line"><span class="exl-status">${c.of && c.n >= c.of ? "✓" : c.n || ""}</span><span class="exl-name">${kind === "warmup" ? "Warm-up" : "Cool-down"}</span><span class="exl-meta">${meta}</span></div>`;
+  };
+  h += phLine("warmup");
 
   day.exercises.forEach((ex, i) => {
     const ss = (day.supersets || []).find(x => x.indices[0] === i);
@@ -809,6 +893,7 @@ function renderDayDetail(dayIdx) {
       <span class="exl-meta">${meta}${tgt.mode === "newWeight" ? " ↑" : ""}</span>
     </div>`;
   });
+  h += phLine("cooldown");
   h += `<button class="day-start-btn" data-launch="${dayIdx}">${open ? "CONTINUE SESSION" : "START SESSION"}</button>`;
   host.innerHTML = h;
   host.querySelector("[data-launch]").addEventListener("click", e => {
@@ -824,11 +909,13 @@ function openSession(dayIdx) {
   if (!s) s = createSession(dayIdx);
   active = s.id;
   // first exercise with an unfinished set
-  focusIdx = 0;
-  for (let i = 0; i < day.exercises.length; i++) {
-    const el = s.exercises[i];
-    if (!el.sets.every(x => x.done)) { focusIdx = i; break; }
-  }
+  // Land where you left off: warm-up if nothing's logged yet, cool-down once every set is done.
+  const anyDone = s.exercises.some(e => (e.sets || []).some(x => x.done));
+  const firstOpen = day.exercises.findIndex((_, i) => !(s.exercises[i]?.sets || []).every(x => x.done));
+  const wc = phaseCount(s, day, "warmup");
+  if (!anyDone && wc.n < wc.of) focusIdx = -1;
+  else if (firstOpen === -1) focusIdx = day.exercises.length;
+  else focusIdx = firstOpen;
   if (s.startedAt) startTimer(s);
   acquireWake();
   showScreen("focus");
@@ -838,8 +925,10 @@ function openSession(dayIdx) {
 function renderFocus() {
   const s = D.sessions[active];
   if (!s) { showScreen("home"); renderHome(); return; }
+  if (s.flex) { renderFlex(s); return; }
   const trainer = TRAINER_DAYS.some(d => d.id === s.dayId);
   const day = trainer ? TRAINER_DAYS.find(d => d.id === s.dayId) : DAYS.find(d => d.id === s.dayId);
+  if (focusIdx < 0 || focusIdx >= day.exercises.length) { renderPhase(s, day, focusIdx < 0 ? "warmup" : "cooldown"); return; }
   const ex = day.exercises[focusIdx];
   const el = s.exercises[focusIdx];
   const v = variantOf(ex);
@@ -860,12 +949,12 @@ function renderFocus() {
   let h = `<div class="focus-top">
     <button class="focus-back" id="f-back">← BLOCK</button>
     <div style="display:flex;gap:14px;align-items:center;">
-      ${focusIdx > 0 ? '<button class="focus-back" id="f-prev">← PREV</button>' : ""}
+      <button class="focus-back" id="f-prev">← PREV</button>
       <span class="focus-counter">${String(focusIdx + 1).padStart(2, "0")} / ${String(total).padStart(2, "0")}</span>
     </div>
   </div>
   <div class="session-banner"><span>${trainer ? "TRAINER" : weekLabel(week)}</span>${trainer ? "" : `<span>RPE CAP <b style="color:${cap <= 6 ? "#c9b8e8" : cap <= 8 ? "#f4f1ea" : "var(--warn)"}">${cap}</b></span>`}<span class="sb-timer" id="sb-timer">--</span></div>
-  <div class="progress-segments">${day.exercises.map((_, i) => `<div class="seg ${i < focusIdx ? "past" : i === focusIdx ? "current" : ""}"></div>`).join("")}</div>`;
+  ${segBar(day, focusIdx)}`;
 
   // Superset label
   if (ssInfo) {
@@ -875,11 +964,6 @@ function renderFocus() {
     h += `<div class="ss-banner ${split ? "split" : ""}"><span class="ss-tag">${ssInfo.label}</span><span class="ss-pos">${split ? "STRAIGHT SETS" : `${posInSS} of ${ssInfo.indices.length} · ROUND ${round}`}</span>
       <button class="ss-split" id="ss-split" type="button">${split ? "RE-PAIR" : "SPLIT · BUSY"}</button></div>
       ${ssInfo.station && !split ? `<div class="ss-station">One station: ${ssInfo.station}. Can't get both? Tap SPLIT.</div>` : ""}`;
-  }
-
-  // Warm-up phase (show before first exercise)
-  if (focusIdx === 0 && day.warmup) {
-    h += `<div class="phase-card warmup"><div class="phase-title">WARM-UP</div><div class="phase-list">${day.warmup.map(w => `<div class="phase-item">${w}</div>`).join("")}</div></div>`;
   }
 
   h += `<div class="focus-hero">
@@ -974,11 +1058,6 @@ function renderFocus() {
   }
   h += `<button class="add-set" id="f-addset">+ ADD SET</button></div>`;
 
-  // Cool-down (show on last exercise)
-  if (focusIdx === total - 1 && day.cooldown) {
-    h += `<div class="phase-card cooldown"><div class="phase-title">COOL-DOWN</div><div class="phase-list">${day.cooldown.map(c => `<div class="phase-item">${c}</div>`).join("")}</div></div>`;
-  }
-
   // Next / finish
   if (focusIdx < total - 1) {
     const nv = variantOf(day.exercises[focusIdx + 1]);
@@ -988,7 +1067,7 @@ function renderFocus() {
     h += `<button class="focus-next ${sameSuperset ? "same-ss" : ""}" id="f-next">${nextLabel}</button>`;
   } else {
     const ok = trainer ? trainerOK(s, day) : coreOK(s, day);
-    h += `<button class="focus-next finish ${ok ? "" : "disabled"}" id="f-next">${ok ? "FINISH SESSION" : trainer ? "COMPLETE ALL EXERCISES" : "COMPLETE ALL 3 CORE SETS"}</button>`;
+    h += `<button class="focus-next ${ok ? "" : "disabled"}" id="f-next">${ok ? "NEXT: COOL-DOWN" : trainer ? "COMPLETE ALL EXERCISES" : "COMPLETE ALL 3 CORE SETS"}</button>`;
   }
   const fi = document.getElementById("focus-inner");
   fi.style.setProperty("--day", DAY_COLORS[s.dayId] || "#5a5f66");
@@ -1050,6 +1129,296 @@ function plateMath(perSide) {
 }
 
 function isSplit(s, ss) { return !!(s && ss && s.split && s.split[ss.label]); }
+/* ---- Warm-up / cool-down: their own steps, every item tracked ---- */
+function segBar(day, idx) {
+  const n = day.exercises.length; let h = "";
+  for (let i = -1; i <= n; i++) h += `<div class="seg ${i === -1 || i === n ? "phase" : ""} ${i < idx ? "past" : i === idx ? "current" : ""}"></div>`;
+  return `<div class="progress-segments">${h}</div>`;
+}
+function renderPhase(s, day, kind) {
+  const warm = kind === "warmup";
+  const items = phaseList(day, kind), got = phaseMap(s, kind);
+  const n = items.filter(it => got[it.t]).length;
+  const trainer = TRAINER_DAYS.some(d => d.id === s.dayId);
+  const week = s.week, cap = rpeCap(week), sm = stairMinutes(s);
+  let h = `<div class="focus-top">
+    <button class="focus-back" id="f-back">← BLOCK</button>
+    <div style="display:flex;gap:14px;align-items:center;">
+      ${warm ? "" : '<button class="focus-back" id="f-prev">← PREV</button>'}
+      <span class="focus-counter">${warm ? "WARM-UP" : "COOL-DOWN"}</span>
+    </div>
+  </div>
+  <div class="session-banner"><span>${trainer ? "TRAINER" : weekLabel(week)}</span>${trainer ? "" : `<span>RPE CAP <b>${cap}</b></span>`}<span class="sb-timer" id="sb-timer">--</span></div>
+  ${segBar(day, focusIdx)}
+  <div class="focus-hero">
+    <div class="fh-label">${warm ? "BEFORE THE FIRST SET" : "AFTER THE LAST SET"}</div>
+    <div class="fh-name">${warm ? "Warm-up" : "Cool-down"}</div>
+    <div class="fh-cue">${warm ? "Part of the workout. Tap each one as you do it." : "Last step. Tap each one as you do it, then finish."}</div>
+  </div>
+  <div class="phase-card ${kind} phase-live">
+    <div class="phase-head"><span class="phase-title">${warm ? "WARM-UP" : "COOL-DOWN"}</span><span class="phase-count">${n} / ${items.length}</span></div>`;
+  items.forEach((it, i) => {
+    const done = !!got[it.t];
+    const dose = it.stair ? (done && s.phases.stairMin ? `${s.phases.stairMin} min logged` : "treadmill if it's taken") : (it.dose || "");
+    h += `<div class="phase-row ${done ? "done" : ""}">
+      <div class="ph-text"><span class="ph-t">${it.t}</span>${dose ? `<span class="ph-d">${dose}</span>` : ""}</div>
+      ${it.stair && !done ? `<div class="ph-stair">
+        <button class="ph-step" data-stair="-1" aria-label="One minute less">−</button>
+        <button class="ph-go" data-stair-go>${sm} MIN ▶</button>
+        <button class="ph-step" data-stair="1" aria-label="One minute more">+</button>
+      </div>` : ""}
+      <button class="check" data-pi="${i}" aria-label="Done">${done ? "✓" : ""}</button>
+    </div>`;
+  });
+  h += `</div>`;
+  if (warm) {
+    const nv = variantOf(day.exercises[0]);
+    h += `<button class="focus-next" id="f-next">${n < items.length ? `SKIP TO LIFTING (${items.length - n} LEFT)` : `START: ${nv.name.toUpperCase()}`}</button>`;
+  } else {
+    const ok = trainer ? trainerOK(s, day) : coreOK(s, day);
+    h += `<button class="focus-next finish ${ok ? "" : "disabled"}" id="f-next">${ok ? "FINISH SESSION" : trainer ? "COMPLETE ALL EXERCISES" : "COMPLETE ALL 3 CORE SETS"}</button>`;
+    if (ok && n < items.length) h += `<div class="phase-note">${items.length - n} left. Finishing now shows it on the summary.</div>`;
+  }
+  const fi = document.getElementById("focus-inner");
+  fi.style.setProperty("--day", DAY_COLORS[s.dayId] || "#5a5f66");
+  fi.innerHTML = h;
+  updateWarmth();
+  updateTimerEl();
+  wirePhase(s, day, kind);
+}
+function wirePhase(s, day, kind) {
+  document.getElementById("f-back").addEventListener("click", () => { showScreen("home"); renderHome(); });
+  const prev = document.getElementById("f-prev");
+  if (prev) prev.addEventListener("click", () => { focusIdx = day.exercises.length - 1; renderFocus(); });
+  const items = phaseList(day, kind), got = phaseMap(s, kind);
+  document.querySelectorAll(".phase-row [data-pi]").forEach(b => b.addEventListener("click", () => {
+    const it = items[parseInt(b.dataset.pi)];
+    if (got[it.t]) { delete got[it.t]; if (it.stair) delete s.phases.stairMin; }
+    else { got[it.t] = new Date().toISOString(); if (it.stair) s.phases.stairMin = stairMinutes(s); }
+    save(); renderFocus();
+  }));
+  document.querySelectorAll("[data-stair]").forEach(b => b.addEventListener("click", () => {
+    const m = Math.min(STAIR_MAX, Math.max(STAIR_MIN, stairMinutes(s) + parseInt(b.dataset.stair)));
+    D.prefs.stairMin = m; save(); renderFocus();
+  }));
+  const go = document.querySelector("[data-stair-go]");
+  if (go) go.addEventListener("click", () => {
+    const sid = s.id;
+    startRest(stairMinutes(s) * 60, "StairMaster");
+    // Logs the minutes actually done, whether the timer runs out, gets +30s, or gets skipped.
+    restHook = { start: Date.now(), fn: sec => {
+      if (sec < 45) return; // a fat-fingered start isn't a StairMaster session
+      const ss = D.sessions[sid]; if (!ss) return;
+      phaseMap(ss, "warmup")[STAIR.t] = new Date().toISOString();
+      ss.phases.stairMin = Math.max(1, Math.round(sec / 60));
+      save();
+      if (active === sid && focusIdx === -1) renderFocus();
+    } };
+  });
+  document.getElementById("f-next").addEventListener("click", () => {
+    if (kind === "warmup") { focusIdx = 0; renderFocus(); return; }
+    const isT = TRAINER_DAYS.some(d => d.id === s.dayId);
+    if (isT ? !trainerOK(s, day) : !coreOK(s, day)) return;
+    finishSession(s, day);
+  });
+}
+
+function openFlex() {
+  let s = Object.values(D.sessions).find(x => x.flex && !x.finishedAt);
+  if (!s) {
+    const id = "s" + Date.now();
+    s = { id, dayId: FLEX_DAY.id, flex: true, date: todayStr(), week: Math.min(currentWeek(), BLOCK.weeks),
+      blockMode: D.blockMode, layout: LAYOUT, exercises: [], notes: "", mins: null, phases: {}, startedAt: null, finishedAt: null };
+    D.sessions[id] = s; save();
+  }
+  active = s.id; focusIdx = 0;
+  showScreen("focus"); renderFlex(s);
+}
+function flexSetCount(s) { return (s.exercises || []).reduce((n, e) => n + (e.sets || []).filter(validSet).length, 0); }
+function flexPRs(s) {
+  // Compare against everything except this session, so a PR means a PR.
+  const t = {};
+  for (const sess of allHistory()) {
+    if (sess._local === s.id || sess.deload) continue;
+    for (const ex of sess.e) for (const st of ex.s) {
+      const e1 = st.w ? st.w * (1 + st.r / 30) : null, cur = t[ex.n];
+      if (!cur || (e1 && e1 > (cur.e1 || 0)) || (!st.w && st.r > (cur.r || 0))) t[ex.n] = { w: st.w, r: st.r, e1 };
+    }
+  }
+  const out = [];
+  (s.exercises || []).forEach(e => {
+    const cur = t[e.variantName]; if (!cur) return; // first time doing it isn't a PR, it's a baseline
+    let best = null;
+    (e.sets || []).filter(validSet).forEach(st => {
+      const e1 = st.w ? st.w * (1 + st.r / 30) : null;
+      const beat = e1 ? e1 > (cur.e1 || 0) + 0.01 : (!cur.w && st.r > (cur.r || 0));
+      if (beat && (!best || (e1 || st.r) > (best.e1 || best.r))) best = { name: e.variantName, w: st.w, r: st.r, e1 };
+    });
+    if (best) out.push(best);
+  });
+  return out;
+}
+function renderFlex(s) {
+  const lib = flexLibrary(), sm = stairMinutes(s), stairDone = !!(s.phases && s.phases.warmup && s.phases.warmup[STAIR.t]);
+  const n = flexSetCount(s);
+  let h = `<div class="focus-top">
+    <button class="focus-back" id="f-back">← BLOCK</button>
+    <span class="focus-counter">WORKOUT 04</span>
+  </div>
+  <div class="focus-hero">
+    <div class="fh-label">WITH BARBARA · LOG IT AFTER</div>
+    <div class="fh-name">Barbara</div>
+    <div class="fh-cue">Log what she had you do. Counts for streaks, PRs and your bench max. Never sets the app days' targets.</div>
+  </div>
+  <div class="paper bb-details">
+    <div class="bb-field"><span class="label">DATE</span><input type="date" id="bb-date" value="${s.date}"></div>
+    <div class="bb-field"><span class="label">MINUTES</span><input type="number" inputmode="numeric" id="bb-mins" placeholder="60" value="${s.mins ?? ""}"></div>
+    <div class="phase-row ${stairDone ? "done" : ""}">
+      <div class="ph-text"><span class="ph-t">StairMaster</span><span class="ph-d">${stairDone && s.phases.stairMin ? `${s.phases.stairMin} min logged` : "before her warm-up"}</span></div>
+      ${stairDone ? "" : `<div class="ph-stair">
+        <button class="ph-step" data-stair="-1" aria-label="One minute less">−</button>
+        <button class="ph-go" data-stair-go>${sm} MIN ▶</button>
+        <button class="ph-step" data-stair="1" aria-label="One minute more">+</button>
+      </div>`}
+      <button class="check" data-stair-check aria-label="Done">${stairDone ? "✓" : ""}</button>
+    </div>
+  </div>`;
+  (s.exercises || []).forEach((e, ei) => {
+    const hasW = e.implement !== "bw", unit = e.implement === "pin" ? "PIN" : "LB";
+    h += `<div class="set-wrap bb-ex" data-ei="${ei}">
+      <div class="bb-ex-head"><span class="bb-ex-name">${e.variantName}</span><button class="bb-remove" data-rm="${ei}" aria-label="Remove exercise">×</button></div>
+      <div class="set-grid-header ${hasW ? "with-weight" : "no-weight"}"><div>#</div>${hasW ? `<div>${unit}</div>` : ""}<div>REPS</div><div>RPE</div><div></div></div>`;
+    e.sets.forEach((st, si) => {
+      h += `<div class="set-row ${st.done ? "done" : ""} ${hasW ? "with-weight" : "no-weight"}" data-ei="${ei}" data-si="${si}">
+        <div class="sno">${si + 1}</div>
+        ${hasW ? `<input type="number" inputmode="decimal" data-f="w" value="${st.w ?? ""}" placeholder="${unit.toLowerCase()}">` : ""}
+        <input type="number" inputmode="numeric" data-f="r" value="${st.r ?? ""}" placeholder="reps">
+        <input type="number" inputmode="decimal" data-f="rpe" value="${st.rpe ?? ""}" placeholder="RPE">
+        <button class="check" data-act="done">${st.done ? "✓" : ""}</button>
+      </div>`;
+    });
+    h += `<button class="add-set" data-addset="${ei}">+ ADD SET</button></div>`;
+  });
+  h += `<div class="paper bb-add">
+    <div class="card-head"><span class="label">ADD WHAT SHE HAD YOU DO</span></div>
+    <select id="bb-pick"><option value="">Pick an exercise…</option>${lib.map(x => `<option value="${x.name}">${x.name}</option>`).join("")}</select>
+    <div class="bb-custom"><input type="text" id="bb-custom" placeholder="or type a new one"><button id="bb-custom-add">ADD</button></div>
+  </div>
+  <div class="paper"><div class="card-head"><span class="label">NOTES FROM BARBARA</span></div>
+    <textarea id="bb-notes" rows="3" placeholder="Cues, what worked, what to steal for our days">${s.notes || ""}</textarea></div>
+  <button class="focus-next finish ${n ? "" : "disabled"}" id="f-next">${n ? `SAVE SESSION · ${n} SET${n > 1 ? "S" : ""}` : "LOG AT LEAST ONE SET"}</button>
+  <button class="add-set bb-discard" id="bb-discard">DISCARD THIS SESSION</button>`;
+  const fi = document.getElementById("focus-inner");
+  fi.style.setProperty("--day", DAY_COLORS.bb);
+  fi.innerHTML = h;
+  updateWarmth();
+  wireFlex(s);
+}
+function wireFlex(s) {
+  const fi = document.getElementById("focus-inner");
+  const $ = id => fi.querySelector("#" + id);
+  const refreshFinish = () => {
+    const b = $("f-next"), n = flexSetCount(s);
+    b.classList.toggle("disabled", !n);
+    b.textContent = n ? `SAVE SESSION · ${n} SET${n > 1 ? "S" : ""}` : "LOG AT LEAST ONE SET";
+  };
+  $("f-back").addEventListener("click", () => { showScreen("home"); renderHome(); });
+  $("bb-date").addEventListener("change", e => { if (e.target.value) { s.date = e.target.value; save(); } });
+  $("bb-mins").addEventListener("input", e => { const v = parseInt(e.target.value); s.mins = isNaN(v) ? null : v; autosave(); });
+  $("bb-notes").addEventListener("input", e => { s.notes = e.target.value; autosave(); });
+  // StairMaster: same stepper and timer as the app days
+  fi.querySelectorAll("[data-stair]").forEach(b => b.addEventListener("click", () => {
+    D.prefs.stairMin = Math.min(STAIR_MAX, Math.max(STAIR_MIN, stairMinutes(s) + parseInt(b.dataset.stair))); save(); renderFlex(s);
+  }));
+  const sc = fi.querySelector("[data-stair-check]");
+  if (sc) sc.addEventListener("click", () => {
+    const m = phaseMap(s, "warmup");
+    if (m[STAIR.t]) { delete m[STAIR.t]; delete s.phases.stairMin; }
+    else { m[STAIR.t] = new Date().toISOString(); s.phases.stairMin = stairMinutes(s); }
+    save(); renderFlex(s);
+  });
+  const go = fi.querySelector("[data-stair-go]");
+  if (go) go.addEventListener("click", () => {
+    const sid = s.id;
+    startRest(stairMinutes(s) * 60, "StairMaster");
+    restHook = { start: Date.now(), fn: sec => {
+      if (sec < 45) return;
+      const ss = D.sessions[sid]; if (!ss) return;
+      phaseMap(ss, "warmup")[STAIR.t] = new Date().toISOString();
+      ss.phases.stairMin = Math.max(1, Math.round(sec / 60));
+      save();
+      if (active === sid) renderFlex(ss);
+    } };
+  });
+  // Adding exercises
+  const addEx = name => {
+    name = String(name || "").trim(); if (!name) return;
+    if (s.exercises.some(e => e.variantName.toLowerCase() === name.toLowerCase())) return;
+    s.exercises.push({ variantName: name, implement: flexImplement(name), sets: [{ r:null, w:null, rpe:null, done:false }] });
+    save(); renderFlex(s);
+  };
+  $("bb-pick").addEventListener("change", e => addEx(e.target.value));
+  $("bb-custom-add").addEventListener("click", () => addEx($("bb-custom").value));
+  fi.querySelectorAll("[data-rm]").forEach(b => b.addEventListener("click", () => {
+    const e = s.exercises[parseInt(b.dataset.rm)];
+    if (e.sets.some(validSet) && !confirm(`Remove ${e.variantName} and its sets?`)) return;
+    s.exercises.splice(parseInt(b.dataset.rm), 1); save(); renderFlex(s);
+  }));
+  fi.querySelectorAll("[data-addset]").forEach(b => b.addEventListener("click", () => {
+    const e = s.exercises[parseInt(b.dataset.addset)], last = e.sets[e.sets.length - 1];
+    e.sets.push({ r:null, w: last ? last.w : null, rpe:null, done:false }); save(); renderFlex(s);
+  }));
+  // Sets: typing reps counts the set. No re-render while typing (it would eat the keyboard).
+  fi.querySelectorAll(".bb-ex .set-row").forEach(row => {
+    const st = s.exercises[parseInt(row.dataset.ei)].sets[parseInt(row.dataset.si)];
+    const paint = () => { row.classList.toggle("done", !!st.done); row.querySelector('[data-act="done"]').textContent = st.done ? "✓" : ""; refreshFinish(); };
+    row.querySelectorAll("input").forEach(inp => inp.addEventListener("input", () => {
+      const f = inp.dataset.f, val = inp.value.trim();
+      if (f === "r") { st.r = val === "" ? null : parseInt(val); st.done = st.r > 0; if (st.done && !st.at) st.at = new Date().toISOString(); }
+      else if (f === "w") st.w = val === "" ? null : parseFloat(val);
+      else if (f === "rpe") st.rpe = val === "" ? null : parseFloat(val);
+      autosave(); paint();
+    }));
+    row.querySelector('[data-act="done"]').addEventListener("click", () => {
+      if (!st.done && !(st.r > 0)) return; // a set needs reps
+      st.done = !st.done; save(); paint();
+    });
+  });
+  $("bb-discard").addEventListener("click", () => {
+    if (!confirm("Discard this Barbara session? Nothing from it will be kept.")) return;
+    delete D.sessions[s.id]; active = null; save(); showScreen("home"); renderHome();
+  });
+  $("f-next").addEventListener("click", () => {
+    if (!flexSetCount(s)) return;
+    s.exercises = s.exercises.filter(e => e.sets.some(validSet)); // drop empty rows
+    const prs = flexPRs(s);
+    s.finishedAt = new Date().toISOString(); s.startedAt = s.startedAt || s.finishedAt;
+    save(); showScreen("summary"); renderFlexSummary(s, prs);
+  });
+}
+function renderFlexSummary(s, prs) {
+  const n = flexSetCount(s);
+  const bench = (s.exercises || []).filter(e => /bench press/i.test(e.variantName) && !/close grip/i.test(e.variantName) && e.implement === "barbell")
+    .flatMap(e => e.sets.filter(validSet).map(st => ({ name: e.variantName, w: st.w, r: st.r, e1: st.w ? Math.round(st.w * (1 + st.r / 30)) : 0 })))
+    .sort((a, b) => b.e1 - a.e1)[0];
+  document.getElementById("summary-content").innerHTML = `
+    <div class="summary-wrap">
+      <div class="summary-title">Barbara session logged</div>
+      <div class="summary-sub">${s.date}${s.mins ? " · " + s.mins + " min" : ""}${s.phases && s.phases.stairMin ? " · stairs " + s.phases.stairMin + " min" : ""}</div>
+      <div class="paper">
+        <div class="card-head"><span class="label">LOGGED</span></div>
+        <div class="big-stat">${n}<span class="unit"> sets · ${s.exercises.length} exercise${s.exercises.length === 1 ? "" : "s"}</span></div>
+        ${bench && bench.e1 ? `<div class="check-row"><div class="check-icon pass">↗</div><div><span class="check-label">Bench estimate</span><span class="check-detail">${bench.w} × ${bench.r} ≈ ${bench.e1} lb max</span></div></div>` : ""}
+      </div>
+      <div class="paper">
+        <div class="card-head"><span class="label">PRS</span></div>
+        ${prs.length ? prs.map(p => `<div class="pr-row"><span class="pr-name">${p.name}</span><span class="pr-val">${p.w ? p.w + " × " : ""}${p.r}</span></div>`).join("") : `<div style="font-size:12px;color:var(--ink-dim);">No PRs this time. First-time lifts set your baseline.</div>`}
+      </div>
+      <button class="focus-next" id="sum-done" style="background:var(--ink);">DONE</button>
+    </div>`;
+  document.getElementById("sum-done").addEventListener("click", () => { active = null; showScreen("home"); renderHome(); });
+}
+
 function wireFocus(s, day, ex, el, v, cap) {
   const sb = document.getElementById("ss-split");
   if (sb) sb.addEventListener("click", () => {
@@ -1143,7 +1512,7 @@ function wireFocus(s, day, ex, el, v, cap) {
     if (focusIdx < day.exercises.length - 1) { focusIdx++; renderFocus(); return; }
     const isT = TRAINER_DAYS.some(d => d.id === s.dayId);
     if (isT ? !trainerOK(s, day) : !coreOK(s, day)) return;
-    finishSession(s, day);
+    focusIdx = day.exercises.length; renderFocus();
   });
 }
 
@@ -1224,6 +1593,12 @@ function renderSummary(s, day) {
     { label: "No junk sets", pass: junk === 0, detail: junk ? junk + " excluded" : null },
   ];
 
+  {
+    const wc = phaseCount(s, day, "warmup"), cc = phaseCount(s, day, "cooldown");
+    checks.unshift(
+      { label: "Warm-up done", pass: wc.n >= wc.of, detail: `${wc.n}/${wc.of}${s.phases && s.phases.stairMin ? ` · stairs ${s.phases.stairMin} min` : ""}` },
+      { label: "Cool-down done", pass: cc.n >= cc.of, detail: `${cc.n}/${cc.of}` });
+  }
   document.getElementById("summary-content").innerHTML = `
     <div class="summary-wrap">
       <div class="summary-title">Session complete</div>
@@ -1351,7 +1726,7 @@ function shortName(n) {
 
 /* ---- Block report card ---- */
 function renderReport() {
-  const b4 = Object.values(D.sessions).filter(x => x.finishedAt).sort((a, b) => a.date.localeCompare(b.date));
+  const b4 = Object.values(D.sessions).filter(x => x.finishedAt && !x.flex).sort((a, b) => a.date.localeCompare(b.date));
   if (!b4.length) { alert("No Block 4 sessions yet. The report card needs a semester first."); return; }
   const weeks = new Set(b4.map(s => s.week)).size;
   let durs = [], overCap = 0, totalSets = 0, junk = 0;
@@ -1432,6 +1807,7 @@ function updateTimerEl() {
   el.classList.toggle("over-time", m + eta > 60);
 }
 function startRest(sec, name) {
+  restHook = null;
   restEnd = Date.now() + sec * 1000;
   document.getElementById("rt-label").textContent = name;
   document.getElementById("rest-timer").classList.add("active");
@@ -1447,11 +1823,12 @@ function tickRest() {
     document.getElementById("rt-label").textContent = "Go.";
     if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
     beep();
+    if (restHook) { const hk = restHook; restHook = null; try { hk.fn(Math.round((Date.now() - hk.start) / 1000)); } catch (e) {} }
     clearInterval(restInt);
     setTimeout(stopRest, 2500);
   }
 }
-function stopRest() { clearInterval(restInt); restEnd = null; document.getElementById("rest-timer").classList.remove("active"); }
+function stopRest() { if (restHook) { const hk = restHook; restHook = null; try { hk.fn(Math.round((Date.now() - hk.start) / 1000)); } catch (e) {} } clearInterval(restInt); restEnd = null; document.getElementById("rest-timer").classList.remove("active"); }
 function beep() {
   try {
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
