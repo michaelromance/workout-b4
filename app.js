@@ -37,7 +37,7 @@ const BLOCK = {
   isAb                reps count toward the 200-rep ab accumulator
 */
 const DAY_COLORS = { d1: "#4f6b8a", d2: "#7a2f2b", d3: "#3b5a48", fb1: "#5a5f66", bb: "#8a6d3b" }; // slate, oxblood, bottle green, ochre (Barbara)
-const LAYOUT = 3; // bump when a day's exercise list changes; old open sessions are ignored
+const LAYOUT = 4; // bump when a day's exercise list changes; old open sessions are ignored
 const BARBARA_WARMUP = [
   "Neck circles",
   "Shoulder rolls",
@@ -113,6 +113,10 @@ function stairMinutes(s) {
   return (D && D.prefs && D.prefs.stairMin) || STAIR_DEFAULT;
 }
 
+const RTWIST = { key:"rtwist", name:"Russian Twist (weighted)", type:"weighted", repRange:[20,30], start:10, inc:5, rest:60, implement:"db", isAb:true,
+  note:"one DB or plate",
+  cue:"Lean back about 45 degrees. Turn the ribs, not just the arms. Every touch counts: 20 = 10 per side. Hit 30 and the weight goes up.",
+  alts:[{name:"Russian Twist (bodyweight)", implement:"bw", start:null, inc:0, note:"no weight"}] };
 const DAYS = [
   /* v3 (Oct 14): rebuilt from 9 logged sessions + research.
      Budget: ~15 working sets/day, so 3-min natural rests still finish near 45 min.
@@ -122,20 +126,22 @@ const DAYS = [
     id: "d1", label: "Upper Push",
     warmup: BARBARA_WARMUP, cooldown: BARBARA_COOLDOWN,
     supersets: [
-      { label: "Delts + Core", station: "DB rack + floor beside it", indices: [3, 4] },
+      { label: "Delts + Core", station: "DB rack + floor beside it", indices: [3, 4, 5] },
     ],
     exercises: [
+      // Barbara's bench format, run solo: ramp up, ONE heavy top set, then two lighter back-off sets.
+      // topset.back = back-off rep range, topset.pct = back-off load as a share of the top set.
+      { key:"bench_top", name:"Barbell Bench Press", type:"weighted", repRange:[4,6], start:135, inc:5, rest:180, implement:"barbell", ramp:true,
+        topset:{ back:[6,8], pct:0.825 },
+        cue:"Barbara's format. One heavy top set, then two back-off sets. Feet planted, shoulder blades pinned, bar to the chest every rep.",
+        alts:[
+          {name:"Smith Bench Press", implement:"smith", start:115, inc:5, note:"smith bar"},
+        ] },
       { key:"btnpress", name:"BB Behind-the-Neck Press", type:"weighted", repRange:[8,10], start:55, inc:5, rest:150, implement:"barbell", ramp:true,
         cue:"Barbara's pick. Bar just past the ears. Controlled press. Don't force depth.",
         alts:[
           {name:"Seated DB Shoulder Press", implement:"db", start:40, inc:5, note:"per DB"},
           {name:"Seated BB OHP", implement:"barbell", start:65, inc:5, note:"standard press"},
-        ] },
-      { key:"bench", name:"DB Bench Press", type:"weighted", repRange:[8,10], start:55, inc:5, rest:150, implement:"db", ramp:true,
-        cue:"Controlled tempo. Feet planted.",
-        alts:[
-          {name:"Smith Bench Press", implement:"smith", start:105, inc:5, note:"smith bar"},
-          {name:"Barbell Bench Press", implement:"barbell", start:115, inc:5, note:"standard bar"},
         ] },
       { key:"cgbp", name:"Close Grip Bench Press", type:"weighted", repRange:[12,14], start:85, inc:5, rest:120, implement:"barbell",
         cue:"Barbara's pick. Hands shoulder-width. Elbows tucked. Tricep emphasis.",
@@ -143,12 +149,14 @@ const DAYS = [
       /* SS Delts + Core: side delts and abs don't compete */
       { key:"latraise", name:"DB Lateral Raise", type:"weighted", repRange:[10,15], start:15, inc:5, rest:45, implement:"db",
         cue:"Slow eccentric. No momentum. Build to 15 before going heavier.", alts:[] },
-      { key:"crunch_p", name:"Cable Crunch (pin)", type:"weighted", repRange:[12,20], start:null, inc:1, rest:60, implement:"pin", isCore:true, isAb:true,
+      { key:"crunch_p", name:"Cable Crunch (pin)", type:"weighted", repRange:[12,20], start:null, inc:1, rest:20, implement:"pin", isCore:true, isAb:true,
         cue:"Curl ribs to pelvis. Don't bow at hips. Climb toward Barbara's 20 before adding weight.",
         alts:[
           {name:"Cable Crunch", implement:"stack", start:60, inc:5, note:"lb stack, other gyms"},
           {name:"Reverse Crunch", implement:"bw", start:null, inc:0, note:"bodyweight"},
         ] },
+      /* Russian twist rides at the end of every core superset (Nov 2026). */
+      RTWIST,
     ],
   },
   {
@@ -159,7 +167,7 @@ const DAYS = [
     ]),
     cooldown: BARBARA_COOLDOWN_A,
     supersets: [
-      { label: "Floor", station: "one mat + a stability ball", indices: [3, 4] },
+      { label: "Floor", station: "a mat, a stability ball and one DB", indices: [3, 4, 5] },
     ],
     exercises: [
       { key:"squat_b", name:"BB Front Squat", type:"weighted", repRange:[8,10], start:95, inc:5, rest:180, implement:"barbell", ramp:true,
@@ -181,9 +189,11 @@ const DAYS = [
           {name:"Seated Leg Curl", implement:"stack", start:120, inc:5, note:"machine"},
           {name:"Single-Leg DB RDL", implement:"db", start:30, inc:5, note:"per side"},
         ] },
-      { key:"knees", name:"Hanging Knee Raise", type:"bodyweight", repRange:[10,15], start:null, inc:0, rest:60, implement:"bw", isCore:true, isAb:true,
+      { key:"knees", name:"Hanging Knee Raise", type:"bodyweight", repRange:[10,15], start:null, inc:0, rest:20, implement:"bw", isCore:true, isAb:true,
         cue:"Posterior pelvic tilt at top. No swinging.",
         alts:[{name:"Lying Leg Raise", implement:"bw", start:null, inc:0, note:"bodyweight"}] },
+      /* Russian twist rides at the end of every core superset (Nov 2026). */
+      RTWIST,
     ],
   },
   {
@@ -192,7 +202,7 @@ const DAYS = [
     supersets: [
       { label: "Row + Press", station: "one incline bench + one pair of DBs", indices: [1, 2] },
       { label: "Lats + Rear Delts", station: "cable, high pulley, rope", indices: [3, 4] },
-      { label: "Biceps + Core", station: "cable, low pulley + floor beside it", indices: [5, 6] },
+      { label: "Biceps + Core", station: "cable, low pulley + floor beside it, one DB", indices: [5, 6, 7] },
     ],
     exercises: [
       { key:"pullups", name:"Pull-ups", type:"bodyweight", repRange:[5,10], start:null, inc:0, rest:150, implement:"bw", amrapTotal:true,
@@ -218,12 +228,14 @@ const DAYS = [
           {name:"Behind-Back Cable Curl", implement:"stack", start:15, inc:5, note:"lb stack, other gyms"},
           {name:"DB Hammer Curl", implement:"db", start:15, inc:5, note:"if the cable is taken"},
         ] },
-      { key:"pallof_p", name:"Pallof Press (pin)", type:"weighted", repRange:[10,10], start:null, inc:1, rest:60, implement:"pin", isCore:true, isAb:true,
+      { key:"pallof_p", name:"Pallof Press (pin)", type:"weighted", repRange:[10,10], start:null, inc:1, rest:20, implement:"pin", isCore:true, isAb:true,
         cue:"Press + hold 2 sec. 10 per side. Anti-rotation.",
         alts:[
           {name:"Pallof Press", implement:"stack", start:25, inc:5, note:"lb stack, other gyms"},
           {name:"Dead Bug", implement:"bw", start:null, inc:0, note:"bodyweight, 10/side"},
         ] },
+      /* Russian twist rides at the end of every core superset (Nov 2026). */
+      RTWIST,
     ],
   },
 ];
@@ -363,6 +375,7 @@ function load() {
   if (!D.body) D.body = [];
   D.blockMode = "b4";
   if (!D.abHighScore) D.abHighScore = 0;
+  ensureGame();
   // v3: keep the core variant you actually use (you've been doing Reverse Crunch / Dead Bug)
   const pv = D.prefs.variants;
   if (pv.crunch === 1 && pv.crunch_p == null) pv.crunch_p = 2;
@@ -375,6 +388,17 @@ function load() {
     if (real.length >= 3) {
       const ats = (s.exercises || []).flatMap(e => e.sets || []).map(x => x.at).filter(Boolean).sort();
       s.finishedAt = ats[ats.length - 1] || s.startedAt; s.partial = true;
+    }
+  }
+  // Nov 2026: days gained an exercise (Russian twist). Give in-progress sessions the new slot.
+  for (const s of Object.values(D.sessions)) {
+    if (s.finishedAt || s.flex) continue;
+    const day = DAYS.find(d => d.id === s.dayId);
+    if (!day || !Array.isArray(s.exercises)) continue;
+    while (s.exercises.length < day.exercises.length) {
+      const ex = day.exercises[s.exercises.length];
+      let w = null; try { w = getTarget(ex, s.week || 1).w ?? null; } catch (e) {}
+      s.exercises.push({ variantName: variantOf(ex).name, sets: [0, 1, 2].map(() => ({ r:null, w, rpe:null, done:false })) });
     }
   }
   setTimeout(() => { try { save(); } catch (e) {} }, 0); // persist one-time migrations
@@ -396,7 +420,9 @@ function autosave() { clearTimeout(_saveT); _saveT = setTimeout(save, 400); }
 setInterval(() => { if (D) save(); }, 10000);
 
 /* ---- Dates & weeks ---- */
-function todayStr() { return new Date().toISOString().split("T")[0]; }
+// Local calendar day, not UTC: a 7pm Chicago session is still today (the UTC version logged it as tomorrow).
+function localDateStr(d) { const p = n => String(n).padStart(2, "0"); return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()); }
+function todayStr() { return localDateStr(new Date()); }
 function dayDiff(a, b) { return Math.round((new Date(b) - new Date(a)) / 86400000); }
 
 // COMPLETION-BASED WEEK: all 3 day types must be finished before week advances.
@@ -425,7 +451,7 @@ function fmtLoad(w, v) { return unitOf(v) === "pin" ? `pin ${w}` : `${w} lb`; }
 /* ---- Exercise variant handling ---- */
 function variantOf(ex) {
   const vi = D.prefs.variants[ex.key] || 0;
-  if (vi === 0) return { name: ex.name, implement: ex.implement, start: ex.start, inc: ex.inc, vi: 0 };
+  if (vi === 0) return { name: ex.name, implement: ex.implement, start: ex.start, inc: ex.inc, note: ex.note, vi: 0 };
   const a = ex.alts[vi - 1];
   return a ? { name: a.name, implement: a.implement, start: a.start, inc: a.inc, note: a.note, vi } : { name: ex.name, implement: ex.implement, start: ex.start, inc: ex.inc, vi: 0 };
 }
@@ -506,6 +532,9 @@ function getTarget(ex, week, excludeLocalId) {
     return { mode:"deload", w, reps:bot, why:`Deload week: -20% off ${ref || "?"} lb. Cap RPE 6. This is the plan, not a failure.`, last };
   }
 
+  // Top set + back-offs (bench): the one lift where Barbara's sessions feed the target.
+  if (ex.topset) return topsetTarget(ex, v, cap, excludeLocalId);
+
   // Bodyweight AMRAP-total (pull-ups)
   if (ex.amrapTotal) {
     if (!last) return { mode:"beatTotal", w:null, reps:null, total:null, why:"First session: log every clean rep across 3 sets. That total is the number to beat.", last };
@@ -547,6 +576,36 @@ function getTarget(ex, week, excludeLocalId) {
   const target = Math.min(s1.r + 1, top);
   return { mode:"beat", w:w1, reps:target, why:`Last set 1: ${s1.r} @ ${fmtLoad(w1, v)} (RPE ${s1.rpe ?? "?"}). Beat ${s1.r} by one.`, last };
 }
+/* Top-set lifts: one heavy set in ex.repRange, then back-off sets at topset.pct of it.
+   Reads the HEAVIEST set of the last session with this lift, Barbara's included, so both
+   bench days push the same number. Volume-style history (8s) converts to an equal-strength 5. */
+function topsetTarget(ex, v, cap, excludeLocalId) {
+  const last = lastPerformance(v.name, { excludeLocalId, includeTrainer: true });
+  const [bot, top] = ex.repRange, back = ex.topset.back;
+  const r5 = x => Math.round(x / 5) * 5;
+  const out = (mode, w, reps, why) => {
+    const backW = Math.max(v.implement === "barbell" ? 45 : 5, r5(w * ex.topset.pct));
+    return { mode, w, reps, last, topset:true, backW, backReps:back[1],
+      why:`${why} Then 2 back-off sets: ${back[1]} × ${fmtLoad(backW, v)}.` };
+  };
+  if (!last) return out("beat", v.start, bot, `Starting weight on file. One heavy set of ${bot} to ${top}.`);
+  let h = null;
+  for (const x of last.sets) if (x.w && (!h || x.w > h.w || (x.w === h.w && x.r > h.r))) h = x;
+  if (!h) return out("beat", v.start, bot, `No weight on file. One heavy set of ${bot} to ${top}.`);
+  const src = last.block === "Barbara" ? " with Barbara" : "";
+  const was = `${h.r} @ ${fmtLoad(h.w, v)}${src}`;
+  if (h.r > top) {
+    const w = Math.max(45, Math.floor(h.w * (1 + h.r / 30) / (1 + (bot + 1) / 30) / 5) * 5);
+    return out("beat", w, bot + 1, `Last time: ${was}. Same strength, heavier bar.`);
+  }
+  const grind = h.rpe != null && h.rpe >= cap;
+  if (h.r >= top && !grind) return out("newWeight", h.w + v.inc, bot, `Top set hit ${was}. Earned +${v.inc}.`);
+  if (h.r < bot && grind && h.w - v.inc >= 45) return out("beat", h.w - v.inc, bot, `Last top set: ${was}, RPE ${h.rpe}, under ${bot}. Step down and own it.`);
+  if (grind) return out("beat", h.w, Math.max(bot, h.r), `Last top set: ${was} at RPE ${h.rpe}. Hold it and make it look easier.`);
+  return out("beat", h.w, Math.max(bot, Math.min(h.r + 1, top)), `Last top set: ${was}. Beat it by one.`);
+}
+// Weight for set k: top-set lifts drop to the back-off load after set 1.
+function setW(tgt, k) { return tgt && tgt.topset && k > 0 ? tgt.backW : (tgt ? tgt.w ?? null : null); }
 function bestWorkingWeight(sets) {
   let w = 0; for (const s of sets) if (s.w && s.w > w) w = s.w; return w || null;
 }
@@ -563,6 +622,7 @@ function dayMinutes(day) {
    (normal set-to-set decline), floored at the bottom of the range. */
 function setReps(tgt, ex, k) {
   if (!tgt || !tgt.reps) return null;
+  if (tgt.topset && k > 0) return tgt.backReps;
   if (k === 0 || tgt.mode === "deload") return tgt.reps;
   const floor = Math.min(ex.repRange[0], tgt.reps);
   return Math.max(floor, tgt.reps - k);
@@ -614,7 +674,7 @@ function createSession(dayIdx) {
       const tgt = getTarget(ex, week);
       const n = 3;
       return { variantName: v.name,
-        sets: Array.from({ length: n }, () => ({ r:null, w: tgt.w ?? null, rpe:null, done:false })) };
+        sets: Array.from({ length: n }, (_, k) => ({ r:null, w: setW(tgt, k), rpe:null, done:false })) };
     }),
     startedAt: null, finishedAt: null,
   };
@@ -656,7 +716,7 @@ function consecutiveDays() {
   const t = new Date();
   const d1 = new Date(t); d1.setDate(t.getDate() - 1);
   const d2 = new Date(t); d2.setDate(t.getDate() - 2);
-  const f = d => d.toISOString().split("T")[0];
+  const f = localDateStr;
   return dates.has(f(d1)) && dates.has(f(d2));
 }
 function lastTrainedDaysAgo() {
@@ -828,6 +888,7 @@ function renderHome() {
     const desc = (!trainer && r.title === "RPE ceiling") ? `≤${cap} this week` : r.desc;
     return `<div class="rule-row"><div class="rule-icon">${r.icon}</div><div><span class="rule-title">${r.title}</span><span class="rule-desc">${desc}</span></div></div>`;
   }).join("");
+  try { const gst = gameState(); renderGameHome(gst); celebrate(gst); } catch (e) { console.error(e); }
 }
 
 function renderBodyweight() {
@@ -936,7 +997,7 @@ function renderFocus() {
   const tgt = getTarget(ex, week, s.id);
   if (el.variantName !== v.name && !el.sets.some(x => x.done)) {
     el.variantName = v.name;
-    el.sets.forEach(x => { if (!x.done) x.w = tgt.w ?? null; });
+    el.sets.forEach((x, k) => { if (!x.done) x.w = setW(tgt, k); });
   }
   const total = day.exercises.length;
 
@@ -953,7 +1014,7 @@ function renderFocus() {
       <span class="focus-counter">${String(focusIdx + 1).padStart(2, "0")} / ${String(total).padStart(2, "0")}</span>
     </div>
   </div>
-  <div class="session-banner"><span>${trainer ? "TRAINER" : weekLabel(week)}</span>${trainer ? "" : `<span>RPE CAP <b style="color:${cap <= 6 ? "#c9b8e8" : cap <= 8 ? "#f4f1ea" : "var(--warn)"}">${cap}</b></span>`}<span class="sb-timer" id="sb-timer">--</span></div>
+  <div class="session-banner"><span>${trainer ? "TRAINER" : weekLabel(week)}</span>${trainer ? "" : `<span>RPE CAP <b style="color:${cap <= 6 ? "#c9b8e8" : cap <= 8 ? "#f4f1ea" : "var(--warn)"}">${cap}</b></span>`}${xpSpan(s)}<span class="sb-timer" id="sb-timer">--</span></div>
   ${segBar(day, focusIdx)}`;
 
   // Superset label
@@ -1012,7 +1073,7 @@ function renderFocus() {
   if (ex.ramp && tgt.w && !el.sets.some(x => x.done)) {
     const r5 = x => Math.max(5, Math.round(x / 5) * 5);
     const bar = v.implement === "barbell" ? 45 : 0;
-    const steps = [[0.5, 6], [0.75, 3]].map(([p, n]) => [Math.max(bar, r5(tgt.w * p)), n]).filter(([w], i, a) => w < tgt.w && (i === 0 || w !== a[i - 1][0]));
+    const steps = (tgt.topset ? [[0.5, 5], [0.7, 3], [0.85, 1]] : [[0.5, 6], [0.75, 3]]).map(([p, n]) => [Math.max(bar, r5(tgt.w * p)), n]).filter(([w], i, a) => w < tgt.w && (i === 0 || w !== a[i - 1][0]));
     if (steps.length) h += `<div class="plate-hint ramp-hint"><b>RAMP</b> · ${steps.map(([w, n]) => `${fmtLoad(w, v)} × ${n}`).join("  ·  ")}  · then work. Don't log these.</div>`;
   }
 
@@ -1047,7 +1108,7 @@ function renderFocus() {
     const rpeCls = !trainer && st.rpe && st.rpe > cap ? "rpe-over" : !trainer && st.rpe && st.rpe >= cap ? "rpe-warn" : "";
     h += `<div class="set-row ${st.done ? "done" : ""} ${hasW ? "with-weight" : "no-weight"}" data-si="${si}">
       <div class="sno">${si + 1}</div>
-      ${hasW ? `<input type="number" inputmode="decimal" data-f="w" value="${st.w ?? ""}" placeholder="${tgt.w ?? unitOf(v)}">` : ""}
+      ${hasW ? `<input type="number" inputmode="decimal" data-f="w" value="${st.w ?? ""}" placeholder="${setW(tgt, si) ?? unitOf(v)}">` : ""}
       <input type="number" inputmode="numeric" data-f="r" value="${st.r ?? ""}" placeholder="${setReps(tgt, ex, si) ?? tgt.total ?? "reps"}">
       <input type="number" inputmode="decimal" data-f="rpe" value="${st.rpe ?? ""}" placeholder="${trainer ? "RPE" : "≤" + cap}" class="${rpeCls}">
       <button class="check" data-act="done">${st.done ? "✓" : ""}</button>
@@ -1105,7 +1166,8 @@ function getDropSuggestion(el, ex, v, tgt) {
   if (!doneSets.length) return null;
   const last = doneSets[doneSets.length - 1];
   const aim = setReps(tgt, ex, el.sets.indexOf(last)) || ex.repRange[0];
-  const missed = last.r <= aim - 2;
+  if (tgt && tgt.topset && el.sets.indexOf(last) === 0) return null; // set 2 already drops to the back-off load
+  const missed = tgt && tgt.topset ? last.r < ex.topset.back[0] : last.r <= aim - 2;
   const ground = last.rpe != null && last.rpe >= 10;
   if (!(missed || ground) || !last.w || !(v.inc > 0)) return null;
   const dropW = Math.max(v.implement === "pin" ? 1 : 5, last.w - v.inc);
@@ -1148,7 +1210,7 @@ function renderPhase(s, day, kind) {
       <span class="focus-counter">${warm ? "WARM-UP" : "COOL-DOWN"}</span>
     </div>
   </div>
-  <div class="session-banner"><span>${trainer ? "TRAINER" : weekLabel(week)}</span>${trainer ? "" : `<span>RPE CAP <b>${cap}</b></span>`}<span class="sb-timer" id="sb-timer">--</span></div>
+  <div class="session-banner"><span>${trainer ? "TRAINER" : weekLabel(week)}</span>${trainer ? "" : `<span>RPE CAP <b>${cap}</b></span>`}${xpSpan(s)}<span class="sb-timer" id="sb-timer">--</span></div>
   ${segBar(day, focusIdx)}
   <div class="focus-hero">
     <div class="fh-label">${warm ? "BEFORE THE FIRST SET" : "AFTER THE LAST SET"}</div>
@@ -1398,13 +1460,15 @@ function wireFlex(s) {
 }
 function renderFlexSummary(s, prs) {
   const n = flexSetCount(s);
+  const gst = gameState(), gentry = gst.ledger.find(x => x.sess && x.sess.id === s.id), gbefore = D.game.seen ? D.game.seen.level : gst.level;
   const bench = (s.exercises || []).filter(e => /bench press/i.test(e.variantName) && !/close grip/i.test(e.variantName) && e.implement === "barbell")
     .flatMap(e => e.sets.filter(validSet).map(st => ({ name: e.variantName, w: st.w, r: st.r, e1: st.w ? Math.round(st.w * (1 + st.r / 30)) : 0 })))
     .sort((a, b) => b.e1 - a.e1)[0];
   document.getElementById("summary-content").innerHTML = `
     <div class="summary-wrap">
-      <div class="summary-title">Barbara session logged</div>
-      <div class="summary-sub">${s.date}${s.mins ? " · " + s.mins + " min" : ""}${s.phases && s.phases.stairMin ? " · stairs " + s.phases.stairMin + " min" : ""}</div>
+      <div class="summary-title">That counts.</div>
+      <div class="summary-sub">With Barbara · ${s.date}${s.mins ? " · " + s.mins + " min" : ""}${s.phases && s.phases.stairMin ? " · stairs " + s.phases.stairMin + " min" : ""}</div>
+      ${gameSummaryHTML(gst, gentry, gbefore, s)}
       <div class="paper">
         <div class="card-head"><span class="label">LOGGED</span></div>
         <div class="big-stat">${n}<span class="unit"> sets · ${s.exercises.length} exercise${s.exercises.length === 1 ? "" : "s"}</span></div>
@@ -1417,6 +1481,7 @@ function renderFlexSummary(s, prs) {
       <button class="focus-next" id="sum-done" style="background:var(--ink);">DONE</button>
     </div>`;
   document.getElementById("sum-done").addEventListener("click", () => { active = null; showScreen("home"); renderHome(); });
+  celebrate(gst);
 }
 
 function wireFocus(s, day, ex, el, v, cap) {
@@ -1441,7 +1506,7 @@ function wireFocus(s, day, ex, el, v, cap) {
       if (!el.sets.some(x => x.done)) {
         el.variantName = nv.name;
         const t = getTarget(ex, s.week, s.id);
-        el.sets.forEach(x => { if (!x.done) x.w = t.w ?? null; });
+        el.sets.forEach((x, k) => { if (!x.done) x.w = setW(t, k); });
       }
       save(); renderFocus();
     });
@@ -1473,7 +1538,8 @@ function wireFocus(s, day, ex, el, v, cap) {
         const t = getTarget(ex, s.week, s.id);
         const sr = setReps(t, ex, el.sets.indexOf(st));
         if (st.r == null && sr) st.r = sr;
-        if (st.w == null && t.w != null && v.implement !== "bw") st.w = t.w;
+        const tw = setW(t, el.sets.indexOf(st));
+        if (st.w == null && tw != null && v.implement !== "bw") st.w = tw;
         st.at = new Date().toISOString();
         markStarted(s);
         if (validSet(st)) {
@@ -1599,11 +1665,12 @@ function renderSummary(s, day) {
       { label: "Warm-up done", pass: wc.n >= wc.of, detail: `${wc.n}/${wc.of}${s.phases && s.phases.stairMin ? ` · stairs ${s.phases.stairMin} min` : ""}` },
       { label: "Cool-down done", pass: cc.n >= cc.of, detail: `${cc.n}/${cc.of}` });
   }
+  const gst = gameState(), gentry = gst.ledger.find(x => x.sess && x.sess.id === s.id), gbefore = D.game.seen ? D.game.seen.level : gst.level;
   document.getElementById("summary-content").innerHTML = `
     <div class="summary-wrap">
-      <div class="summary-title">Session complete</div>
+      <div class="summary-title">That counts.</div>
       <div class="summary-sub">${day.label}${trainer ? "" : " · " + weekLabel(s.week)}${dur ? " · " + dur + " min" : ""}</div>
-      ${weekMsg}${trainer ? "" : abMsg}
+      ${gameSummaryHTML(gst, gentry, gbefore, s)}${weekMsg}${trainer ? "" : abMsg}
       <div class="paper">
         <div class="card-head"><span class="label">RULES CHECK</span></div>
         ${checks.map(c => `<div class="check-row"><div class="check-icon ${c.pass ? "pass" : "fail"}">${c.pass ? "✓" : "✗"}</div>
@@ -1618,105 +1685,10 @@ function renderSummary(s, day) {
   document.getElementById("sum-done").addEventListener("click", () => {
     active = null; showScreen("home"); renderHome();
   });
+  celebrate(gst);
 }
 
 /* ---- Career / Progress ---- */
-function renderProgress() {
-  const hist = allHistory();
-  const fin = hist.filter(x => x.fin !== false);
-  const b4 = Object.values(D.sessions).filter(x => x.finishedAt);
-  const trainerSessions = b4.filter(s => TRAINER_DAYS.some(d => d.id === s.dayId));
-  const b4Only = b4.filter(s => DAYS.some(d => d.id === s.dayId));
-  document.getElementById("prog-sub").textContent =
-    `${fin.length} SESSIONS · ${new Set(fin.map(x => x.b)).size} BLOCKS · SINCE APR 2026`;
-
-  const prT = prTable();
-  const prCount = Object.keys(prT).length;
-  let sets4 = 0; b4.forEach(s => s.exercises.forEach(e => sets4 += (e.sets || []).filter(validSet).length));
-  document.getElementById("prog-stats").innerHTML = `
-    <div class="stat-card"><div class="sc-val">${b4Only.length}/18</div><div class="sc-lbl">Block 4</div></div>
-    ${trainerSessions.length ? `<div class="stat-card"><div class="sc-val">${trainerSessions.length}</div><div class="sc-lbl">Old trainer days</div></div>` : ""}
-    <div class="stat-card"><div class="sc-val">${fin.length}</div><div class="sc-lbl">Lifetime</div></div>
-    <div class="stat-card"><div class="sc-val">${prCount}</div><div class="sc-lbl">Lifts tracked</div></div>`;
-
-  // PR list: show active block movements first, then all
-  const names = [];
-  DAYS.forEach(d => d.exercises.forEach(ex => { names.push(variantOf(ex).name); }));
-  TRAINER_DAYS.forEach(d => d.exercises.forEach(ex => { names.push(variantOf(ex).name); }));
-  const shown = new Set();
-  let prHtml = "";
-  names.concat(Object.keys(prT)).forEach(n => {
-    if (shown.has(n) || !prT[n]) return;
-    shown.add(n);
-    const p = prT[n];
-    prHtml += `<div class="pr-row"><span class="pr-name">${n}</span>
-      <span class="pr-val">${p.w ? p.w + " lb × " + p.r : p.r + " reps"}</span>
-      <span class="pr-date">${p.date}</span></div>`;
-  });
-  document.getElementById("pr-list").innerHTML = prHtml || '<div style="font-size:12px;color:var(--ink-dim);">No PRs yet. Rude.</div>';
-
-  // Weight trends: both Block 4 and trainer exercises
-  let tHtml = "";
-  const allDaysSets = [...DAYS, ...TRAINER_DAYS];
-  allDaysSets.forEach(day => day.exercises.forEach(ex => {
-    if (ex.implement === "bw" && !ex.amrapTotal) return;
-    const vName = variantOf(ex).name;
-    const series = [];
-    Object.values(D.sessions).filter(x => x.finishedAt).sort((a, b) => a.date.localeCompare(b.date)).forEach(s2 => {
-      const day2 = allDaysSets.find(d => d.id === s2.dayId);
-      const idx = day2 ? day2.exercises.indexOf(ex) : -1;
-      if (idx < 0) return;
-      const el = s2.exercises[idx];
-      if (!el || el.variantName !== vName) return;
-      const good = (el.sets || []).filter(validSet);
-      if (!good.length) return;
-      const val = ex.amrapTotal ? good.reduce((n, x) => n + x.r, 0) : bestWorkingWeight(good.map(x => ({ w: x.w })));
-      if (val) series.push({ d: s2.date, v: val });
-    });
-    if (series.length < 1) return;
-    const max = Math.max(...series.map(p => p.v));
-    const prIdx = series.reduce((bi, p, i) => p.v > series[bi].v ? i : bi, 0);
-    tHtml += `<div class="trend-ex"><div class="trend-name">${vName}${ex.amrapTotal ? " (total reps)" : ""}</div>
-      <div class="trend-bars">${series.map((p, i) =>
-        `<div class="trend-bar ${i === prIdx && series.length > 1 ? "pr" : ""}" style="height:${Math.max(10, Math.round((p.v / max) * 100))}%;" title="${p.d}: ${p.v}"></div>`).join("")}</div></div>`;
-  }));
-  document.getElementById("trend-list").innerHTML = tHtml || '<div style="font-size:12px;color:var(--ink-dim);">Trends appear after your first sessions.</div>';
-
-  // History (newest first, all blocks) — tappable
-  const sorted = fin.slice().reverse();
-  document.getElementById("history-list").innerHTML = sorted.slice(0, 50).map((sess, hi) => `
-    <div class="hist-item" data-hi="${hi}">
-      <div class="hi-top"><span class="hi-label">${sess.l || "Session"}</span><span class="hi-block">${sess.b}</span></div>
-      <div class="hi-date">${sess.d}${sess.deload ? " · deload" : ""}</div>
-      <div class="hi-tags">${sess.e.map(ex2 => `<span class="hi-tag">${shortName(ex2.n)} ${ex2.s[0]?.w ? ex2.s[0].w + "×" : ""}${ex2.s.map(x => x.r).join("/")}</span>`).join("")}</div>
-      <div class="hi-detail" id="hi-detail-${hi}"></div>
-    </div>`).join("");
-
-  // Wire up tappable history
-  document.querySelectorAll(".hist-item").forEach(item => {
-    item.addEventListener("click", () => {
-      const hi = parseInt(item.dataset.hi);
-      const det = document.getElementById(`hi-detail-${hi}`);
-      const isOpen = det.classList.contains("open");
-      document.querySelectorAll(".hi-detail").forEach(d => { d.classList.remove("open"); d.innerHTML = ""; });
-      if (!isOpen) {
-        const sess = sorted[hi];
-        let dHtml = "";
-        sess.e.forEach(ex2 => {
-          dHtml += `<div class="hd-ex"><div class="hd-name">${ex2.n}</div>`;
-          dHtml += `<div class="hd-sets">${ex2.s.map((st, si) =>
-            `<div class="hd-set"><span class="hd-sno">${si+1}</span>${st.w ? `<span class="hd-w">${st.w} lb</span>` : ""}<span class="hd-r">×${st.r}</span>${st.rpe != null ? `<span class="hd-rpe">@${st.rpe}</span>` : ""}</div>`
-          ).join("")}</div></div>`;
-        });
-        det.innerHTML = dHtml;
-        det.classList.add("open");
-      }
-    });
-  });
-
-  document.getElementById("smith-bar").value = D.prefs.smithBar || 25;
-  document.getElementById("sky-mode").value = D.prefs.sky || "on";
-}
 function shortName(n) {
   return n.replace("Smith ", "S.").replace("Seated Cable Row (V-bar)", "Cable Row").replace(" (wide neutral)", "")
           .replace("Chest-Supported ", "CS ").replace("Cable Rope Tricep Pushdown", "Pushdown")
@@ -2135,6 +2107,507 @@ function handleImport(data) {
 }
 
 /* ================================================================
+   THE GAME (Nov 2026). Spec: project doc "Game Design Spec.md".
+   Everything is re-scored from logged sessions on every call, so
+   changing a rule re-scores history. Stored state is only
+   D.game = { recovery, makeups, stairs, title, seen, awakened }.
+   Voice: dry, plain, never shaming. Ranks E-S, you're a Trainer.
+   ================================================================ */
+const PLAYER = "MICHAEL";
+const GAME_LAUNCH_WK = "2026-11-02";
+const XP = { show:40, stairPerMin:2, stairCap:60, warm:25, set:6, win:12, pr:30, finish:60, cool:20, sweep:40, week3:120, week4:80, recovery:15, makeup:50 };
+const RANKS = [["E",0],["D",135],["C",165],["B",185],["A",205],["S",225]];
+const RECOVERY = [["walk","10-min walk"],["mobility","5 min mobility"],["weigh","Weighed in"]];
+const TITLES = [
+  ["kotter","Welcome Back, Kotter","Come back after 8+ days off"],
+  ["stairs","Stair Climber","100 total StairMaster minutes"],
+  ["iron","Iron Discipline","5 clean sweeps"],
+  ["disciple","Barbara's Disciple","5 sessions with Barbara"],
+  ["core","Core Curriculum","50 sessions with every core set done"],
+  ["spa","Spa Week Survivor","A whole deload week at or under cap"],
+  ["closer","Closer","Finish a block"],
+  ["habit","Load-Bearing Habit","8-week streak"],
+  ["oneplate","One Plate","A real 135 bench set"],
+  ["twoplates","Two Plates","A real 225 bench set"],
+];
+const ICON_FLAME = '<svg aria-hidden="true" width="12" height="14" viewBox="0 0 12 14" fill="none" stroke="#f4b35a" stroke-width="1.5"><path d="M6 1c1 3 4 4 4 8a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 0-7z"></path></svg>';
+const ICON_MULL = '<svg aria-hidden="true" width="12" height="14" viewBox="0 0 12 14" fill="none" stroke="#9cc3ff" stroke-width="1.5"><path d="M6 1l5 2v4c0 3-2 5-5 6-3-1-5-3-5-6V3z"></path></svg>';
+
+function ensureGame() {
+  D.game = Object.assign({ recovery: {}, makeups: {}, stairs: [], title: null, seen: null, awakened: false }, D.game || {});
+  if (!D.game.recovery) D.game.recovery = {};
+  if (!D.game.makeups) D.game.makeups = {};
+  if (!Array.isArray(D.game.stairs)) D.game.stairs = [];
+}
+function gDate(d) { return new Date(d + "T12:00:00Z"); }
+function addDays(d, n) { const t = gDate(d); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
+function weekKey(d) { return addDays(d, -((gDate(d).getUTCDay() + 6) % 7)); }
+function fmtDay(d) { return gDate(d).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }); }
+function fmt(n) { return Number(n).toLocaleString("en-US"); }
+function e1rm(w, r) { return w ? w * (1 + r / 30) : r; }
+function levelFromXP(xp) { let L = 1, used = 0; while (used + 150 + 50 * L <= xp) { used += 150 + 50 * L; L++; } return { level: L, into: xp - used, need: 150 + 50 * L }; }
+function rankFor(v) { let i = 0; RANKS.forEach((r, k) => { if (v >= r[1]) i = k; }); return { i, letter: RANKS[i][0], next: RANKS[i + 1] || null }; }
+// Smith bench counts at 90% (the machine steadies the bar). DB, incline and close-grip don't count for Rank.
+function benchFactor(n) { if (!/bench press/i.test(n) || /close|incline|^db\b|dumbbell/i.test(n)) return 0; return /smith/i.test(n) ? 0.9 : 1; }
+function dayOfSession(s) { return s.flex ? FLEX_DAY : (DAYS.find(d => d.id === s.dayId) || TRAINER_DAYS.find(d => d.id === s.dayId) || null); }
+function sessionSets(s) {
+  const day = dayOfSession(s), out = [];
+  (s.exercises || []).forEach((el, i) => {
+    const n = el.variantName || (day && day.exercises[i] && day.exercises[i].name); if (!n) return;
+    const minR = CORE_NAMES.has(n) ? 3 : 1;
+    const sets = (el.sets || []).filter(x => validSet(x) && x.r >= minR).map(x => ({ w: x.w || null, r: x.r, rpe: x.rpe }));
+    if (sets.length) out.push({ n, s: sets });
+  });
+  return out;
+}
+function gameEntries(liveId) {
+  const out = [];
+  CAREER.concat(D.imported || []).forEach(h => {
+    if (h.fin === false || !h.e || !h.e.length) return;
+    out.push({ d: h.d, label: h.l || "Session", e: h.e, deload: !!h.deload, t: h.d });
+  });
+  Object.values(D.sessions).forEach(s => {
+    const live = !!liveId && s.id === liveId;
+    if (!s.finishedAt && !live) return;
+    const e = sessionSets(s);
+    if (!e.length && !live) return;
+    const day = dayOfSession(s);
+    out.push({ d: s.date, label: s.flex ? "With Barbara" : (day ? day.label : "Session"), e, deload: !s.flex && s.week === BLOCK.deloadWeek, sess: s, live, t: s.finishedAt || "9999" });
+  });
+  return out.sort((a, b) => a.d.localeCompare(b.d) || String(a.t).localeCompare(String(b.t)));
+}
+function spaWeekDone() {
+  const cap = rpeCap(BLOCK.deloadWeek);
+  return DAYS.every(day => Object.values(D.sessions).some(s => s.dayId === day.id && s.week === BLOCK.deloadWeek && s.finishedAt
+    && s.exercises.flatMap(e => e.sets || []).every(x => !x.done || x.rpe == null || x.rpe <= cap)));
+}
+
+function gameState(liveId) {
+  ensureGame();
+  const G = D.game, entries = gameEntries(liveId);
+  const best = {}, last1 = {}, weekN = {}, ledger = [];
+  const c = { xp: 0, sessions: 0, sets: 0, prs: 0, wins: 0, sweeps: 0, warm: 0, cool: 0, flex: 0, stairMin: 0, coreDone: 0, returned: false, onePlate: false, twoPlates: false };
+  let bench = 0, benchSet = null, prevD = null;
+  const benchSeries = [];
+  entries.forEach(g => {
+    const lines = [], add = (what, xp, kind) => { if (xp) lines.push({ what, xp, kind: kind || "" }); };
+    const s = g.sess, day = s ? dayOfSession(s) : null;
+    const nSets = g.e.reduce((n, x) => n + x.s.length, 0);
+    if (!g.live || nSets || (s && s.phases && s.phases.warmup && Object.keys(s.phases.warmup).length)) add("Showed up", XP.show);
+    const sm = s && s.phases && s.phases.stairMin ? s.phases.stairMin : 0;
+    if (sm) add(`StairMaster · ${sm} min`, Math.min(XP.stairCap, sm * XP.stairPerMin));
+    let warmFull = false, coolFull = false;
+    if (s && !s.flex && day) {
+      const w = phaseCount(s, day, "warmup"), k = phaseCount(s, day, "cooldown");
+      warmFull = w.of > 0 && w.n >= w.of; coolFull = k.of > 0 && k.n >= k.of;
+    }
+    if (warmFull) add("Warm-up done", XP.warm);
+    if (nSets) add(`${nSets} working set${nSets === 1 ? "" : "s"}`, nSets * XP.set);
+    let wins = 0, sessBench = 0; const prs = [];
+    if (!g.deload) g.e.forEach(x => {
+      const v1 = e1rm(x.s[0].w, x.s[0].r);
+      if (last1[x.n] != null && v1 > last1[x.n] + 0.01) wins++;
+      last1[x.n] = v1;
+      let top = 0; x.s.forEach(t => { top = Math.max(top, e1rm(t.w, t.r)); });
+      if (best[x.n] != null && top > best[x.n] + 0.01) prs.push(x.n);
+      if (best[x.n] == null || top > best[x.n]) best[x.n] = top;
+    });
+    g.e.forEach(x => {
+      const f = benchFactor(x.n); if (!f) return;
+      x.s.forEach(t => {
+        if (!t.w) return;
+        const v = e1rm(t.w, t.r) * f;
+        if (v > sessBench) sessBench = v;
+        if (v > bench) { bench = v; benchSet = { n: x.n, w: t.w, r: t.r, d: g.d }; }
+        if (t.w >= 135) c.onePlate = true;
+        if (t.w >= 225 && f === 1) c.twoPlates = true;
+      });
+    });
+    if (sessBench && !g.live) benchSeries.push({ d: g.d, v: Math.round(sessBench) });
+    if (wins) add(`${wins} number${wins === 1 ? "" : "s"} beaten`, wins * XP.win);
+    prs.forEach(n => add(`PR · ${n}`, XP.pr, "pr"));
+    const finished = !g.live && (!s || !s.partial);
+    if (finished) add(s && s.flex ? "Logged it with Barbara" : "Finished it", XP.finish);
+    if (finished && coolFull) add("Cool-down done", XP.cool);
+    let sweep = false;
+    if (finished && s && !s.flex && day && warmFull && coolFull) {
+      const all = s.exercises.flatMap(e => e.sets || []), cap = rpeCap(s.week);
+      sweep = all.length > 0 && all.every(validSet) && all.every(x => x.rpe == null || x.rpe <= cap)
+        && junkSets(s) === 0 && (TRAINER_DAYS.some(d => d.id === s.dayId) || coreOK(s, day));
+      if (sweep) add("Clean sweep · nothing skipped", XP.sweep, "sweep");
+    }
+    if (!g.live) {
+      const wk = weekKey(g.d); weekN[wk] = (weekN[wk] || 0) + 1;
+      if (weekN[wk] === 3) add("3 sessions this week", XP.week3, "week");
+      if (weekN[wk] === 4) add("Bonus: a 4th this week", XP.week4, "week");
+    }
+    let total = lines.reduce((n, l) => n + l.xp, 0);
+    if (prevD && dayDiff(prevD, g.d) >= 8) {
+      const b = Math.round(total * 0.5);
+      add(`Back after ${dayDiff(prevD, g.d)} days · ×1.5`, b, "return"); total += b;
+      if (!g.live) c.returned = true;
+    }
+    if (!g.live) {
+      if (!prevD || g.d > prevD) prevD = g.d;
+      c.xp += total; c.sessions++; c.sets += nSets; c.prs += prs.length; c.wins += wins;
+      c.sweeps += sweep ? 1 : 0; c.warm += warmFull ? 1 : 0; c.cool += coolFull ? 1 : 0;
+      c.flex += s && s.flex ? 1 : 0; c.stairMin += sm;
+      if (g.e.some(x => CORE_NAMES.has(x.n) && x.s.length >= 3)) c.coreDone++;
+    }
+    ledger.push({ d: g.d, label: g.label, lines, total, sets: nSets, sess: s || null, live: !!g.live });
+  });
+
+  const sessionDates = new Set(entries.filter(g => !g.live).map(g => g.d));
+  const recDays = Object.keys(G.recovery).filter(d => !sessionDates.has(d));
+  c.xp += recDays.length * XP.recovery;
+  G.stairs.forEach(x => { c.stairMin += x.min || 0; });
+
+  // Weekly streak: 3+ sessions in a Mon-Sun week. A short week can be made up by Tuesday night
+  // (any session, or 20 min of stairs); otherwise a mulligan covers it, if there's one left.
+  const today = todayStr(), thisWk = weekKey(today), wkStatus = {};
+  let streak = 0, bestStreak = 0, mull = 1, pending = null;
+  const firstWk = entries.length ? weekKey(entries[0].d) : thisWk;
+  for (let wk = firstWk; wk <= thisWk; wk = addDays(wk, 7)) {
+    if (wk === GAME_LAUNCH_WK) mull = Math.max(mull, 1); // history spent its mulligans before the game existed
+    const n = weekN[wk] || 0;
+    if (wk === thisWk) { if (n >= 3) { streak++; wkStatus[wk] = "done"; } break; }
+    if (n >= 3) { streak++; wkStatus[wk] = "done"; if (streak % 4 === 0 && mull < 2) mull++; }
+    else if (streak > 0) {
+      const mon = addDays(wk, 7), tue = addDays(wk, 8);
+      const madeUp = G.makeups[wk] || [...sessionDates].some(d => d >= mon && d <= tue);
+      if (madeUp) { wkStatus[wk] = "saved"; c.xp += XP.makeup; }
+      else if (today <= tue) { pending = { wk, n, deadline: tue }; wkStatus[wk] = "pending"; }
+      else if (mull > 0) { mull--; wkStatus[wk] = "mulligan"; }
+      else streak = 0;
+    }
+    bestStreak = Math.max(bestStreak, streak);
+  }
+  bestStreak = Math.max(bestStreak, streak);
+
+  const weeksCleared = Object.values(weekN).filter(n => n >= 3).length;
+  const stats = { STR: c.wins + 3 * c.prs, VIT: c.sessions + 2 * weeksCleared, AGI: Math.floor(c.stairMin / 10), FORM: 3 * c.sweeps + c.warm + c.cool };
+  const earned = { kotter: c.returned, stairs: c.stairMin >= 100, iron: c.sweeps >= 5, disciple: c.flex >= 5, core: c.coreDone >= 50,
+    spa: spaWeekDone(), closer: !!blockDone(), habit: bestStreak >= 8, oneplate: c.onePlate, twoplates: c.twoPlates };
+  return Object.assign(c, levelFromXP(c.xp), { rank: rankFor(bench), bench: Math.round(bench), benchSet, benchSeries, stats, streak, bestStreak, mull, pending, weekN, wkStatus, ledger, earned, sessionDates, recDays });
+}
+function liveXP(s) {
+  if (!s || s.finishedAt) return 0;
+  const e = gameState(s.id).ledger.find(x => x.live);
+  return e ? e.total : 0;
+}
+let _lastXP = null, _lastXPid = null;
+function xpSpan(s) {
+  let v = 0;
+  try { v = liveXP(s); } catch (e) { return ""; }
+  const bump = _lastXPid === s.id && _lastXP != null && v > _lastXP;
+  _lastXP = v; _lastXPid = s.id;
+  return `<span class="sb-xp ${bump ? "bump" : ""}">+${fmt(v)} XP</span>`;
+}
+function equippedTitle(st) {
+  const id = D.game.title;
+  if (id && st.earned[id]) return TITLES.find(t => t[0] === id);
+  const got = TITLES.filter(t => st.earned[t[0]]);
+  return got.length ? got[got.length - 1] : null;
+}
+function gameSnapshot(st) { return { level: st.level, rank: st.rank.i, titles: TITLES.filter(t => st.earned[t[0]]).map(t => t[0]) }; }
+function memoHead(label) { return `<div class="memo-head">${label}<span></span></div>`; }
+function xpBar(pct) { return `<div class="xp-bar"><div style="width:${Math.max(0, Math.min(100, pct)).toFixed(1)}%"></div></div>`; }
+
+/* ---- Home: level strip + On the hook ---- */
+function renderGameHome(st) {
+  const strip = document.getElementById("game-strip"), hook = document.getElementById("game-hook");
+  if (!strip || !hook) return;
+  const toNext = st.need - st.into, sessTo = Math.max(1, Math.ceil(toNext / 300));
+  strip.innerHTML = `<div class="memo gs">
+    <div class="gs-top"><span class="gs-lv">LV ${st.level} <span class="glow">· ${st.rank.letter}-RANK</span></span>
+      <span class="gs-icons"><span>${ICON_FLAME}${st.streak} WK</span><span>${ICON_MULL}${st.mull} MULLIGAN${st.mull === 1 ? "" : "S"}</span></span></div>
+    ${xpBar(st.into / st.need * 100)}
+    <div class="gs-sub">${fmt(st.into)} / ${fmt(st.need)} XP · about ${sessTo} session${sessTo === 1 ? "" : "s"} to Lv ${st.level + 1}</div>
+  </div>`;
+
+  const today = todayStr(), wk = weekKey(today), n = st.weekN[wk] || 0;
+  const daysLeft = dayDiff(today, addDays(wk, 6)) + 1;
+  let h = `<div class="memo hook">${memoHead("ON THE HOOK")}`;
+  if (st.pending) {
+    const p = st.pending;
+    h += `<div class="hook-row makeup"><div class="hk-text">
+      <span class="hk-k warn">MAKE-UP DAY · DUE ${p.deadline === today ? "TONIGHT" : "TUESDAY NIGHT"}</span>
+      <span class="hk-t">Last week stopped at ${p.n}. Your ${st.streak}-week streak is riding on this.</span>
+      <span class="hk-s">Any session counts, or 20 minutes of StairMaster. ${st.mull ? "Skip it and a mulligan covers it." : "You're out of mulligans on this one."}</span>
+      <div class="hk-btns"><button type="button" class="hk-btn warn" id="mk-stairs">START 20 MIN STAIRS</button><button type="button" class="hk-btn ghost" id="mk-done">ALREADY DID 20</button></div>
+    </div></div>`;
+  }
+  const doneToday = st.sessionDates.has(today);
+  const week = Math.min(currentWeek(), BLOCK.weeks);
+  let idx = DAYS.findIndex(d => !Object.values(D.sessions).some(s => s.dayId === d.id && s.week === week && s.finishedAt));
+  if (idx === -1) idx = 0;
+  if (doneToday) {
+    h += `<div class="hook-row"><div class="hk-text"><span class="hk-k">TODAY</span><span class="hk-t">Done. That counts.</span></div></div>`;
+  } else {
+    const day = DAYS[idx], open = findOpenSession(day.id);
+    h += `<div class="hook-row"><div class="hk-text"><span class="hk-k">TODAY</span><span class="hk-t">${day.label} is up</span><span class="hk-s">about ${dayMinutes(day)} min · about 300 XP</span></div>
+      <button type="button" class="hk-go" id="hk-start">${open ? "CONTINUE" : "START"}</button></div>`;
+    const rec = D.game.recovery[today], recName = rec ? ((RECOVERY.find(r => r[0] === rec) || [0, rec])[1]) : "";
+    h += rec ? `<div class="hook-rec done">Rest day logged: ${recName.toLowerCase()}. +15 XP.</div>`
+      : `<div class="hook-rec"><span>Rest day instead? +15 XP for one of these:</span><div class="hk-btns">${RECOVERY.map(([k, l]) => `<button type="button" class="hk-chip" data-rec="${k}">${l}</button>`).join("")}</div></div>`;
+  }
+  h += `<div class="hook-row col">
+    <div class="hk-line"><span class="hk-k">THIS WEEK · RESETS MONDAY</span><span class="hk-k">${daysLeft} DAY${daysLeft === 1 ? "" : "S"} LEFT</span></div>
+    <span class="hk-t">3 sessions <span class="hk-s">· Barbara counts</span></span>
+    <div class="wk-boxes">${[0, 1, 2].map(i => `<span class="${i < n ? "on" : ""}"></span>`).join("")}<span class="bonus ${n >= 4 ? "on" : ""}">BONUS</span></div>
+    <span class="hk-s">${n >= 4 ? "Week maxed out. +200 XP banked." : n === 3 ? "Week done, +120 banked. A 4th adds +80." : "+120 XP at 3 · +80 more for a 4th"}</span>
+  </div></div>`;
+  hook.innerHTML = h;
+
+  const go = hook.querySelector("#hk-start");
+  if (go) go.addEventListener("click", () => openSession(idx));
+  hook.querySelectorAll("[data-rec]").forEach(b => b.addEventListener("click", () => {
+    D.game.recovery[today] = b.dataset.rec; save(); renderHome();
+  }));
+  const mkS = hook.querySelector("#mk-stairs"), mkD = hook.querySelector("#mk-done");
+  if (mkS) mkS.addEventListener("click", () => {
+    const wkP = st.pending.wk;
+    startRest(20 * 60, "StairMaster · make-up day");
+    restHook = { start: Date.now(), fn: sec => {
+      const min = Math.round(sec / 60);
+      if (min >= 1) D.game.stairs.push({ d: todayStr(), min });
+      if (sec >= 19.5 * 60) D.game.makeups[wkP] = { at: new Date().toISOString(), how: "stairs" };
+      save(); renderHome();
+    } };
+  });
+  if (mkD) mkD.addEventListener("click", () => {
+    D.game.makeups[st.pending.wk] = { at: new Date().toISOString(), how: "manual" };
+    D.game.stairs.push({ d: today, min: 20 });
+    save(); renderHome();
+  });
+}
+
+/* ---- After a session: the memo, the level, the week ---- */
+function gameSummaryHTML(st, entry, beforeLevel, s) {
+  if (!entry) return "";
+  const rows = entry.lines.map(l => `<div class="ln"><span>${l.what}</span><span class="${l.kind}">+${fmt(l.xp)}</span></div>`).join("");
+  let h = `<div class="memo tally">${memoHead("MEMO NO. " + String(st.sessions).padStart(3, "0"))}${rows}
+    <div class="ln total"><span>TOTAL</span><span>+${fmt(entry.total)} XP</span></div></div>`;
+  const up = st.level > beforeLevel;
+  h += `<div class="lvl-card ${up ? "up" : ""}"><div class="lc-top"><span class="lc-k">${up ? "LEVEL UP" : "LEVEL"}</span><span class="lc-n">${up ? beforeLevel + " → " + st.level : st.level}</span></div>
+    ${xpBar(st.into / st.need * 100)}<span class="lc-s">${fmt(st.into)} / ${fmt(st.need)} XP to Lv ${st.level + 1}</span></div>`;
+  const wk = weekKey(s.date), n = st.weekN[wk] || 0;
+  h += `<div class="memo">
+    <div class="hk-line"><span class="hk-k">THIS WEEK</span><span class="hk-k">${n} / 3</span></div>
+    <div class="wk-boxes" style="margin:8px 0;">${[0, 1, 2].map(i => `<span class="${i < n ? "on" : ""}"></span>`).join("")}<span class="bonus ${n >= 4 ? "on" : ""}">BONUS</span></div>
+    <span class="hk-s">${n >= 4 ? "Four. Showing off at this point." : n === 3 ? "That's the week. A 4th is +80 more." : `${3 - n} more by Sunday for +120.`}</span>
+  </div>`;
+  return h;
+}
+
+/* ---- Overlays: first open, rank ups, titles ---- */
+function showOverlay(html, wire) {
+  const o = document.getElementById("overlay"); if (!o) return;
+  o.innerHTML = html; o.classList.add("open");
+  o.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => o.classList.remove("open")));
+  if (wire) wire(o);
+}
+function showAwakening(st) {
+  const nx = st.rank.next;
+  showOverlay(`<div class="memo ov">
+    ${memoHead("MEMO NO. 001")}
+    <div class="ov-big">Before this app had opinions,<br>you did ${fmt(st.sessions)} sessions. They count.</div>
+    <div class="ov-grid">
+      <div><span class="k">SESSIONS FOUND</span><span class="n">${fmt(st.sessions)}</span></div>
+      <div><span class="k">SETS LOGGED</span><span class="n">${fmt(st.sets)}</span></div>
+      <div><span class="k">PRS SET</span><span class="n">${fmt(st.prs)}</span></div>
+      <div><span class="k">BACK PAY (XP)</span><span class="n glow">${fmt(st.xp)}</span></div>
+    </div>
+    <div class="ov-two">
+      <div><span class="k">LEVEL</span><span class="n">${st.level}</span><span class="s">how often you show up</span></div>
+      <div><span class="k">RANK</span><span class="n">${st.rank.letter}</span><span class="s">how strong you are</span></div>
+    </div>
+    <div class="ov-note">Bench estimate: ${st.bench || "none yet"}${st.bench ? " lb" : ""}.${nx ? ` ${nx[0]}-Rank starts at ${nx[1]}.` : ""}<br>Neither number can go down. We checked.</div>
+    <button type="button" class="ov-btn" id="ov-go">CLOCK IN</button>
+  </div>`, o => o.querySelector("#ov-go").addEventListener("click", () => {
+    D.game.awakened = true; D.game.seen = gameSnapshot(st); save();
+    o.classList.remove("open"); renderHome();
+  }));
+}
+function ladderHTML(i) {
+  return `<div class="ladder">${RANKS.map(([l, min], k) => `<span class="${k < i ? "past" : k === i ? "now" : ""} ${l === "S" ? "s" : ""}">${l}${k > i ? `<small>${min}</small>` : ""}</span>`).join("")}</div>`;
+}
+function titleRows(news) {
+  return news.map(t => `<div class="ov-title"><span class="k">TITLE EARNED</span><span><b>${t[1]}</b> <small>· ${t[2].toLowerCase()}</small></span></div>`).join("");
+}
+function celebrate(st) {
+  const G = D.game; if (!G.awakened || !G.seen) return;
+  const seen = G.seen, news = TITLES.filter(t => st.earned[t[0]] && !(seen.titles || []).includes(t[0]));
+  const rankUp = st.rank.i > (seen.rank || 0), fromLetter = RANKS[seen.rank || 0][0];
+  G.seen = gameSnapshot(st); save();
+  const wear = news.length ? `<button type="button" class="ov-btn ghost" id="ov-wear">WEAR "${news[news.length - 1][1].toUpperCase()}"</button>` : "";
+  const wireWear = o => { const b = o.querySelector("#ov-wear"); if (b) b.addEventListener("click", () => { D.game.title = news[news.length - 1][0]; save(); o.classList.remove("open"); }); };
+  if (rankUp) {
+    const nx = st.rank.next, b = st.benchSet;
+    showOverlay(`<div class="memo ov">
+      ${memoHead("MEMO")}
+      <div class="ov-big">Re-ranked. Took long enough.</div>
+      <div class="ov-rank"><span class="from">${fromLetter}</span><span class="arrow">→</span><span class="to">${st.rank.letter}</span></div>
+      <div class="ov-c mono">${st.rank.letter}-RANK TRAINER</div>
+      ${b ? `<div class="ov-row"><span>${b.n}</span><span>${b.w} × ${b.r}</span></div>` : ""}
+      <div class="ov-row"><span>Estimated max${b && benchFactor(b.n) < 1 ? " (Smith ×0.9)" : ""}</span><span class="glow">${st.bench} lb</span></div>
+      ${ladderHTML(st.rank.i)}
+      <div class="ov-note">${nx ? `${nx[0]} is ${nx[1] - st.bench} lb away. S, the 225 you promised Barbara, is ${Math.max(0, 225 - st.bench)}.` : "That's 225. S-Rank. Go tell Barbara."}</div>
+      ${titleRows(news)}
+      <button type="button" class="ov-btn" data-close>NICE</button>${wear}
+    </div>`, wireWear);
+  } else if (news.length) {
+    showOverlay(`<div class="memo ov">${memoHead("MEMO")}<div class="ov-big">New title.</div>${titleRows(news)}
+      <button type="button" class="ov-btn" data-close>NOTED</button>${wear}</div>`, wireWear);
+  }
+}
+
+/* ---- Career: the record ---- */
+function sparkSVG(vals) {
+  vals = vals.slice(-12);
+  if (vals.length < 2) return `<svg aria-hidden="true" width="92" height="26" viewBox="0 0 92 26"><line x1="3" y1="13" x2="89" y2="13" stroke="#6b7178" stroke-dasharray="2 3"></line></svg>`;
+  const lo = Math.min(...vals), hi = Math.max(...vals);
+  let bi = 0;
+  const pts = vals.map((v, i) => { if (v >= vals[bi]) bi = i; return [3 + i * 86 / (vals.length - 1), 22 - (v - lo) * 18 / Math.max(1, hi - lo)]; });
+  return `<svg aria-hidden="true" width="92" height="26" viewBox="0 0 92 26"><polyline fill="none" stroke="#141618" stroke-width="1.4" points="${pts.map(p => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ")}"></polyline><circle cx="${pts[bi][0].toFixed(1)}" cy="${pts[bi][1].toFixed(1)}" r="2.6" fill="#c4502f"></circle></svg>`;
+}
+function roadSVG(st) {
+  const ser = st.benchSeries;
+  if (!ser.length) return `<div class="g-note" style="padding:20px 0;">No bench on the board yet. A barbell bench, with Barbara or solo, puts you on it.</div>`;
+  const today = todayStr(), d0 = ser[0].d, span = Math.max(30, dayDiff(d0, today));
+  const vmin = 90, vmax = Math.max(240, st.bench + 15);
+  const X = d => 4 + dayDiff(d0, d) * 288 / span, Y = v => 170 - (v - vmin) * 160 / (vmax - vmin);
+  let h = `<svg role="img" aria-label="Estimated bench max over time, best ${st.bench} pounds, with rank bands up to S at 225" width="100%" viewBox="0 0 330 192" style="display:block">`;
+  RANKS.forEach(([l, min], k) => {
+    const top = k < RANKS.length - 1 ? Y(RANKS[k + 1][1]) : 10, bot = Y(Math.max(min, vmin));
+    h += `<rect x="0" y="${top.toFixed(1)}" width="296" height="${(bot - top).toFixed(1)}" fill="${l === "S" ? "#c4502f" : "#141618"}" fill-opacity="${l === "S" ? 0.16 : k % 2 ? 0.035 : 0.07}"></rect>`;
+    h += `<text x="302" y="${((top + bot) / 2 + 3).toFixed(1)}" font-family="JetBrains Mono, monospace" font-size="8.5" fill="${l === "S" ? "#8c2a20" : "#4d5258"}" ${l === "S" ? 'font-weight="700"' : ""}>${l}${min ? " " + min : ""}</text>`;
+  });
+  h += `<line x1="0" y1="${Y(225).toFixed(1)}" x2="296" y2="${Y(225).toFixed(1)}" stroke="#c4502f" stroke-width="1.2"></line>`;
+  const months = []; for (let d = d0.slice(0, 8) + "01"; d <= today; d = addDays(d, 32).slice(0, 8) + "01") if (d >= d0) months.push(d);
+  const step = Math.max(1, Math.ceil(months.length / 5));
+  months.forEach((m, i) => { if (i % step === 0) h += `<text x="${X(m).toFixed(1)}" y="186" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#4d5258">${gDate(m).toLocaleDateString("en-US", { month: "short", timeZone: "UTC" }).toUpperCase()}</text>`; });
+  h += `<polyline fill="none" stroke="#141618" stroke-width="1.6" points="${ser.map(p => X(p.d).toFixed(1) + "," + Y(p.v).toFixed(1)).join(" ")}"></polyline>`;
+  const top = Math.max(...ser.map(p => p.v));
+  ser.forEach(p => { h += `<circle cx="${X(p.d).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="${p.v === top ? 3.5 : 2}" fill="${p.v === top ? "#c4502f" : "#141618"}"></circle>`; });
+  return h + `</svg>`;
+}
+function bigLifts(st) {
+  const hist = allHistory();
+  const rows = [{ name: "Bench", src: st.benchSet ? "counts for Rank · " + st.benchSet.n : "counts for Rank", vals: st.benchSeries.map(p => p.v), best: st.bench ? st.bench + " lb" : "none yet" }];
+  [["squat_b", "Squat"], ["hinge", "Deadlift"], ["btnpress", "Overhead press"], ["pullups", "Pull-ups"]].forEach(([key, label]) => {
+    const ex = DAYS.flatMap(d => d.exercises).find(e => e.key === key); if (!ex) return;
+    const variants = [{ name: ex.name, implement: ex.implement }].concat(ex.alts.map(a => ({ name: a.name, implement: a.implement })));
+    let pick = null;
+    variants.forEach(v => {
+      const vals = [];
+      hist.forEach(h => { if (h.deload) return; h.e.forEach(x => {
+        if (x.n !== v.name) return;
+        let top = 0; x.s.forEach(t => { const val = v.implement === "bw" ? t.r : v.implement === "pin" ? (t.w || 0) : e1rm(t.w, t.r); if (val > top) top = val; });
+        if (top) vals.push(top);
+      }); });
+      if (!pick || vals.length > pick.vals.length) pick = { v, vals };
+    });
+    const bw = pick.v.implement === "bw", pin = pick.v.implement === "pin", b = pick.vals.length ? Math.max(...pick.vals) : null;
+    rows.push({ name: label, src: pick.vals.length ? pick.v.name + (bw ? " · best set" : pin ? " · top pin" : " · est. max") : "no sets yet",
+      vals: pick.vals, best: b == null ? "—" : bw ? b + " reps" : pin ? "pin " + b : Math.round(b) + " lb" });
+  });
+  return rows;
+}
+function gridHTML(st) {
+  const today = todayStr(), thisWk = weekKey(today), byDate = {};
+  st.ledger.forEach(x => { if (x.live) return; const k = x.sess && x.sess.flex ? "bb" : "on"; if (byDate[x.d] !== "on") byDate[x.d] = k; });
+  st.recDays.forEach(d => { if (!byDate[d]) byDate[d] = "rec"; });
+  const sym = { done: "✓", saved: "↺", mulligan: "◇", pending: "…" };
+  let rows = `<div class="g-days">${["M", "T", "W", "T", "F", "S", "S"].map(d => `<span>${d}</span>`).join("")}</div>`;
+  for (let i = 15; i >= 0; i--) {
+    const wk = addDays(thisWk, -7 * i);
+    let cells = "";
+    for (let d = 0; d < 7; d++) { const day = addDays(wk, d); cells += `<span class="g-cell ${byDate[day] || (day > today ? "future" : "")}"></span>`; }
+    rows += `<div class="g-row"><span class="g-lab">${fmtDay(wk)}</span>${cells}<span class="g-st">${sym[st.wkStatus[wk]] || (wk === thisWk ? "NOW" : "")}</span></div>`;
+  }
+  return rows + `<div class="g-legend"><span><i class="g-cell on"></i>SESSION</span><span><i class="g-cell bb"></i>BARBARA</span><span><i class="g-cell rec"></i>REST DAY</span><span>✓ 3+ · ↺ MADE UP · ◇ MULLIGAN</span></div>`;
+}
+function titlesHTML(st) {
+  const eq = equippedTitle(st);
+  return TITLES.map(([id, name, how]) => {
+    const on = st.earned[id], wearing = eq && eq[0] === id;
+    return `<button type="button" class="title-row ${on ? "" : "locked"}" data-title="${id}" ${on ? "" : "disabled"}><span class="tr-t"><b>${name}</b><small>${how}</small></span><span class="tr-s">${wearing ? "WEARING" : on ? "WEAR" : "LOCKED"}</span></button>`;
+  }).join("");
+}
+function renderCareerLists() {
+  const hist = allHistory(), fin = hist.filter(x => x.fin !== false), prT = prTable();
+  const names = []; DAYS.forEach(d => d.exercises.forEach(ex => names.push(variantOf(ex).name)));
+  const shown = new Set(); let prHtml = "";
+  names.concat(Object.keys(prT)).forEach(n => {
+    if (shown.has(n) || !prT[n]) return; shown.add(n);
+    const p = prT[n];
+    prHtml += `<div class="pr-row"><span class="pr-name">${n}</span><span class="pr-val">${p.w ? p.w + " lb × " + p.r : p.r + " reps"}</span><span class="pr-date">${p.date}</span></div>`;
+  });
+  document.getElementById("pr-list").innerHTML = prHtml || '<div style="font-size:12px;color:var(--ink-dim);">No PRs yet. Rude.</div>';
+  const sorted = fin.slice().reverse();
+  document.getElementById("history-list").innerHTML = sorted.slice(0, 80).map((sess, hi) => `
+    <div class="hist-item" data-hi="${hi}">
+      <div class="hi-top"><span class="hi-label">${sess.l || "Session"}</span><span class="hi-block">${sess.b}</span></div>
+      <div class="hi-date">${sess.d}${sess.deload ? " · deload" : ""}</div>
+      <div class="hi-tags">${sess.e.map(ex2 => `<span class="hi-tag">${shortName(ex2.n)} ${ex2.s[0] && ex2.s[0].w ? ex2.s[0].w + "×" : ""}${ex2.s.map(x => x.r).join("/")}</span>`).join("")}</div>
+      <div class="hi-detail" id="hi-detail-${hi}"></div>
+    </div>`).join("");
+  document.querySelectorAll(".hist-item").forEach(item => item.addEventListener("click", () => {
+    const hi = parseInt(item.dataset.hi), det = document.getElementById(`hi-detail-${hi}`), isOpen = det.classList.contains("open");
+    document.querySelectorAll(".hi-detail").forEach(d => { d.classList.remove("open"); d.innerHTML = ""; });
+    if (isOpen) return;
+    det.innerHTML = sorted[hi].e.map(ex2 => `<div class="hd-ex"><div class="hd-name">${ex2.n}</div><div class="hd-sets">${ex2.s.map((st, si) =>
+      `<div class="hd-set"><span class="hd-sno">${si + 1}</span>${st.w ? `<span class="hd-w">${st.w} lb</span>` : ""}<span class="hd-r">×${st.r}</span>${st.rpe != null ? `<span class="hd-rpe">@${st.rpe}</span>` : ""}</div>`).join("")}</div></div>`).join("");
+    det.classList.add("open");
+  }));
+  return Object.keys(prT).length;
+}
+function renderProgress() {
+  const st = gameState(), t = equippedTitle(st), nEarned = TITLES.filter(x => st.earned[x[0]]).length, nx = st.rank.next;
+  document.getElementById("prog-sub").textContent = `${fmt(st.sessions)} SESSIONS · ${fmt(st.sets)} SETS · SINCE APR 2026`;
+  const stat = (k, v, how, isNew) => `<div><div class="rs-top"><b>${k}</b><span>${fmt(v)}</span></div><div class="rs-how ${isNew ? "glow" : ""}">${how}</div></div>`;
+  document.getElementById("rec-card").innerHTML = `<div class="memo rec">
+    <div class="rec-top"><span class="rec-name">${PLAYER}</span><span class="rec-title">TITLE · ${t ? t[1] : "none yet"} (${nEarned} of ${TITLES.length})</span></div>
+    <div class="rec-mid">
+      <div class="rec-lv"><div class="rl"><span class="k">LEVEL</span><span class="n">${st.level}</span></div>${xpBar(st.into / st.need * 100)}<span class="gs-sub">${fmt(st.into)} / ${fmt(st.need)} XP to Lv ${st.level + 1}</span></div>
+      <div class="rec-rank"><span class="k">RANK</span><span class="n">${st.rank.letter}</span><span class="gs-sub glow">${nx ? (nx[1] - st.bench) + " lb to " + nx[0] : "top rank"}</span></div>
+    </div>
+    <div class="rec-icons"><span>${ICON_FLAME}STREAK ${st.streak} WK</span><span>${ICON_MULL}MULLIGANS ${st.mull} / 2</span><span>BEST ${st.bestStreak} WK</span></div>
+    <div class="rec-stats">
+      ${stat("STR", st.stats.STR, "numbers beaten + 3 per PR")}
+      ${stat("VIT", st.stats.VIT, "sessions + full weeks")}
+      ${stat("AGI", st.stats.AGI, "StairMaster minutes ÷ 10", st.stats.AGI === 0)}
+      ${stat("FORM", st.stats.FORM, "clean sweeps, warm-ups, cool-downs", st.stats.FORM === 0)}
+    </div>
+  </div>`;
+  document.getElementById("road-card").innerHTML = `<div class="card-head"><span class="label">ROAD TO 225</span><span class="g-note">${st.bench ? `best est. <b>${st.bench}</b> · ${Math.max(0, 225 - st.bench)} to go` : ""}</span></div>
+    ${roadSVG(st)}<div class="g-note" style="margin-top:6px;">Smith bench counts at 90%. Barbara's barbell sets count 1:1.</div>`;
+  document.getElementById("lifts-card").innerHTML = `<div class="card-head"><span class="label">BIG LIFTS</span><span class="label">BEST</span></div>` +
+    bigLifts(st).map(l => `<div class="lift-row"><span class="ln-name"><b>${l.name}</b><span>${l.src}</span></span>${sparkSVG(l.vals)}<span class="ln-best">${l.best}</span></div>`).join("");
+  document.getElementById("grid-card").innerHTML = `<div class="card-head"><span class="label">SHOWING UP · 16 WEEKS</span><span class="label">3+</span></div>${gridHTML(st)}`;
+  const recent = st.ledger.filter(x => !x.live).slice(-3).reverse();
+  document.getElementById("recent-card").innerHTML = `<div class="card-head"><span class="label">RECENT</span></div>` +
+    (recent.map(x => `<div class="recent-row"><span><b>${fmtDay(x.d)}</b> · ${x.label}</span><span>${x.sets} sets · +${fmt(x.total)} XP</span></div>`).join("") || `<div class="g-note">Nothing yet.</div>`);
+  const nLifts = renderCareerLists();
+  document.getElementById("titles-list").innerHTML = titlesHTML(st);
+  document.querySelectorAll("#titles-list [data-title]").forEach(b => b.addEventListener("click", () => { D.game.title = b.dataset.title; save(); renderProgress(); }));
+  const labels = { log: "FULL LOG", prs: `ALL LIFTS · ${nLifts}`, titles: `TITLES · ${nEarned}/${TITLES.length}` };
+  document.querySelectorAll(".rec-tabs button").forEach(b => {
+    b.textContent = labels[b.dataset.sub];
+    if (b.dataset.wired) return; b.dataset.wired = "1";
+    b.addEventListener("click", () => {
+      const el = document.getElementById("sub-" + b.dataset.sub), open = !el.classList.contains("open");
+      document.querySelectorAll(".sub-panel").forEach(p => p.classList.remove("open"));
+      document.querySelectorAll(".rec-tabs button").forEach(x => x.classList.remove("on"));
+      if (open) { el.classList.add("open"); b.classList.add("on"); }
+    });
+  });
+  const sb = document.getElementById("smith-bar"); if (sb) sb.value = D.prefs.smithBar || 25;
+  const sk = document.getElementById("sky-mode"); if (sk) sk.value = D.prefs.sky || "on";
+}
+
+/* ================================================================
    WIRE UP
    ================================================================ */
 function wireUp() {
@@ -2196,12 +2669,38 @@ function wireUp() {
 const _origSave = save;
 save = function () { _origSave(); updateWarmth(); };
 
+/* iOS keyboard (Nov 2026). With the keyboard up, the fixed tab bar and rest timer floated up over
+   the set being typed and Safari scrolled around them. While a field has focus: tab bar hides,
+   the rest timer moves to the top of what's visible, and the row lands in the middle of the screen. */
+function wireKeyboard() {
+  const root = document.documentElement, vv = window.visualViewport;
+  const isField = el => !!el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !/^(checkbox|radio|button|file|range)$/i.test(el.type || "");
+  const syncTop = () => { if (vv) root.style.setProperty("--vv-top", Math.max(0, Math.round(vv.offsetTop)) + "px"); };
+  let t = null;
+  document.addEventListener("focusin", e => {
+    if (!isField(e.target)) return;
+    root.classList.add("kb-open"); syncTop();
+    clearTimeout(t);
+    t = setTimeout(() => {
+      syncTop();
+      const row = (e.target.closest && e.target.closest(".set-row, .phase-row, .bb-field, .bw-log, .bb-custom")) || e.target;
+      try { row.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (x) {}
+    }, 350);
+  });
+  document.addEventListener("focusout", () => {
+    setTimeout(() => { if (!isField(document.activeElement)) { root.classList.remove("kb-open"); clearTimeout(t); } }, 80);
+  });
+  if (vv) { vv.addEventListener("resize", syncTop); vv.addEventListener("scroll", syncTop); }
+}
+
 function init() {
   load();
   wireUp();
+  wireKeyboard();
   sky.init();
   updateWarmth();
   renderHome();
+  try { if (!D.game.awakened) showAwakening(gameState()); } catch (e) { console.error(e); }
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 }
 init();
